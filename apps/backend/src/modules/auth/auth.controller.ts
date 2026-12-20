@@ -4,10 +4,12 @@ import { ApiResponse } from '../../utils/apiResponse';
 import { AuthenticatedRequest } from '../../middlewares/auth.middleware';
 import { User } from '../user/user.model';
 
+const IS_PROD = process.env.NODE_ENV === 'production';
+
 const COOKIE_OPTIONS = {
   httpOnly: true, // Chống XSS (JavaScript browser không thể đọc document.cookie)
-  secure: process.env.NODE_ENV === 'production', // Bắt buộc HTTPS khi deploy production
-  sameSite: 'lax' as const, // Chống CSRF
+  secure: IS_PROD, // Bắt buộc HTTPS khi deploy production
+  sameSite: (IS_PROD ? 'none' : 'lax') as 'none' | 'lax', // Cho phép gửi refresh cookie cross-site (Vercel -> Render) trên HTTPS
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 ngày
 };
 
@@ -65,6 +67,27 @@ export class AuthController {
           token: result.accessToken,
         },
         'Đăng nhập thành công',
+        200
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // 2b. Đăng nhập nhanh vào tài khoản Demo (cho nhà tuyển dụng & người dùng thử)
+  public static async demoLogin(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await AuthService.demoLogin();
+      res.cookie('refreshToken', result.refreshToken, COOKIE_OPTIONS);
+
+      return ApiResponse.success(
+        res,
+        {
+          user: result.user,
+          accessToken: result.accessToken,
+          token: result.accessToken,
+        },
+        'Đăng nhập tài khoản Demo thành công',
         200
       );
     } catch (error) {
@@ -134,8 +157,8 @@ export class AuthController {
     try {
       res.clearCookie('refreshToken', {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
+        secure: IS_PROD,
+        sameSite: IS_PROD ? 'none' : 'lax',
       });
 
       return ApiResponse.success(res, null, 'Đăng xuất thành công', 200);

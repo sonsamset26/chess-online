@@ -31,8 +31,8 @@ export function calculateElo(
   const actualBlack = 1 - actualWhite;
 
   // 3. Tính độ biến thiên điểm số
-  const deltaWhite = Math.round(kFactor * (actualWhite - expectedWhite));
-  const deltaBlack = -deltaWhite;
+  const deltaWhite = Math.round(kFactor * (actualWhite - expectedWhite)) || 0;
+  const deltaBlack = deltaWhite === 0 ? 0 : -deltaWhite;
 
   // 4. Giới hạn Elo tối thiểu không âm (tối thiểu 100)
   const newWhiteElo = Math.max(100, whiteElo + deltaWhite);

@@ -1,5 +1,6 @@
 import { Server, Socket } from 'socket.io';
 import { Chess } from 'chess.js';
+import mongoose from 'mongoose';
 import {
   GameState,
   QueueEntry,
@@ -7,6 +8,8 @@ import {
   TimeControlConfig,
   ELO_WINDOW_STEPS,
 } from './match.types';
+import { verifySocketToken } from './match.utils';
+import { User } from '../user/user.model';
 
 export class MatchmakingManager {
   // waitingQueue là state riêng của manager này (cách (a) theo spec)
@@ -21,51 +24,69 @@ export class MatchmakingManager {
 
   // Đăng ký các socket event liên quan đến ghép trận
   public registerHandlers(socket: Socket): void {
-    // 1. Gia nhập hàng chờ ghép trận theo Elo Window (ĐẤU XẾP HẠNG ONLINE)
-    socket.on('join_queue', (data: {
+    // 1. Gia nhập hàng chờ ghép trận theo Elo Window (ĐẤU XẾP HẠNG ONLINE - Zero-Trust JWT + DB Elo)
+    socket.on('join_queue', async (data: {
+      token?: string;
       userId?: string;
       username?: string;
       eloRating?: number;
       timeControl?: { initialTimeMs?: number; incrementMs?: number };
     }) => {
-      let verifiedUserId = (socket as any).authenticatedUserId;
-      if (!verifiedUserId && data?.userId && !data.userId.startsWith('guest_')) {
-        verifiedUserId = data.userId;
-        (socket as any).authenticatedUserId = verifiedUserId;
+      try {
+        let verifiedUserId = (socket as any).authenticatedUserId as string | undefined;
+        if (!verifiedUserId && data?.token) {
+          verifiedUserId = verifySocketToken(data.token) || undefined;
+          if (verifiedUserId) {
+            (socket as any).authenticatedUserId = verifiedUserId;
+          }
+        }
+
+        if (!verifiedUserId || verifiedUserId.startsWith('guest_')) {
+          return socket.emit('queue_error', { message: 'Cần đăng nhập tài khoản hợp lệ để tham gia xếp hạng.' });
+        }
+
+        // Load authoritative username and Elo from MongoDB instead of trusting client payload
+        const user = mongoose.isValidObjectId(verifiedUserId)
+          ? await User.findById(verifiedUserId).select('name username eloRating').lean()
+          : await User.findOne({ username: verifiedUserId }).select('name username eloRating').lean();
+
+        if (!user) {
+          return socket.emit('queue_error', { message: 'Tài khoản không tồn tại trên hệ thống.' });
+        }
+
+        const timeControl: TimeControlConfig = {
+          initialTimeMs: data?.timeControl?.initialTimeMs || 600000,
+          incrementMs: data?.timeControl?.incrementMs || 0,
+        };
+
+        const entry: QueueEntry = {
+          socketId: socket.id,
+          userId: user._id.toString(),
+          username: user.name || user.username || 'Người chơi',
+          eloRating: typeof user.eloRating === 'number' ? user.eloRating : 1200,
+          joinedAt: Date.now(),
+          timeControl,
+          isRated: true,
+        };
+
+        // Edge Case A: Loại bỏ trùng lặp nếu người chơi bấm tìm trận nhiều lần
+        this.waitingQueue = this.waitingQueue.filter((p) => p.socketId !== socket.id && p.userId !== entry.userId);
+        this.waitingQueue.push(entry);
+
+        console.log(`🎮 [Matchmaker - Rated] ${entry.username} (Elo: ${entry.eloRating}, ${Math.round(timeControl.initialTimeMs / 60000)}+${Math.round(timeControl.incrementMs / 1000)}) gia nhập hàng chờ.`);
+        socket.emit('queue_joined', {
+          message: 'Đã gia nhập hàng chờ ghép trận...',
+          joinedAt: entry.joinedAt,
+          eloRating: entry.eloRating,
+          initialDelta: 50,
+        });
+
+        // Thử ghép cặp ngay lập tức
+        this.processMatchmakingQueue();
+      } catch (err) {
+        console.error('❌ [Matchmaker] Lỗi xác thực hàng chờ:', err);
+        socket.emit('queue_error', { message: 'Không thể tham gia hàng chờ lúc này. Vui lòng thử lại.' });
       }
-      if (!verifiedUserId || verifiedUserId.startsWith('guest_')) {
-        return socket.emit('queue_error', { message: 'Cần đăng nhập để tham gia xếp hạng.' });
-      }
-
-      const timeControl: TimeControlConfig = {
-        initialTimeMs: data?.timeControl?.initialTimeMs || 600000,
-        incrementMs: data?.timeControl?.incrementMs || 0,
-      };
-
-      const entry: QueueEntry = {
-        socketId: socket.id,
-        userId: verifiedUserId,
-        username: (data as any)?.username || 'Người chơi',
-        eloRating: (data as any)?.eloRating || 1200,
-        joinedAt: Date.now(),
-        timeControl,
-        isRated: true,
-      };
-
-      // Edge Case A: Loại bỏ trùng lặp nếu người chơi bấm tìm trận nhiều lần
-      this.waitingQueue = this.waitingQueue.filter((p) => p.socketId !== socket.id && p.userId !== entry.userId);
-      this.waitingQueue.push(entry);
-
-      console.log(`🎮 [Matchmaker - Rated] ${entry.username} (Elo: ${entry.eloRating}, ${Math.round(timeControl.initialTimeMs / 60000)}+${Math.round(timeControl.incrementMs / 1000)}) gia nhập hàng chờ.`);
-      socket.emit('queue_joined', {
-        message: 'Đã gia nhập hàng chờ ghép trận...',
-        joinedAt: entry.joinedAt,
-        eloRating: entry.eloRating,
-        initialDelta: 50,
-      });
-
-      // Thử ghép cặp ngay lập tức
-      this.processMatchmakingQueue();
     });
 
     // 2. Rời hàng chờ ghép trận

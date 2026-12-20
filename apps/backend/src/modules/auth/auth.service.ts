@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt, { Secret, SignOptions } from 'jsonwebtoken';
 import { OAuth2Client } from 'google-auth-library';
 import { User, IUser } from '../user/user.model';
+import { ensureDemoAccountData } from './demo-seed.service';
 
 export interface AuthTokens {
   accessToken: string;
@@ -78,6 +79,25 @@ export class AuthService {
       throw { statusCode: 401, message: 'Email hoặc mật khẩu không chính xác' };
     }
 
+    const { accessToken, refreshToken } = this.generateTokens(user._id.toString(), user.role);
+
+    return {
+      user: {
+        id: user._id,
+        email: user.email,
+        username: user.name || user.username,
+        avatarUrl: user.avatarUrl,
+        eloRating: user.eloRating,
+        role: user.role,
+      },
+      accessToken,
+      refreshToken,
+    };
+  }
+
+  // 2b. Đăng nhập 1 chạm vào tài khoản Demo có sẵn lịch sử ván đấu & hồ sơ ML
+  public static async demoLogin(): Promise<AuthTokens> {
+    const user = await ensureDemoAccountData();
     const { accessToken, refreshToken } = this.generateTokens(user._id.toString(), user.role);
 
     return {
@@ -202,10 +222,10 @@ export class AuthService {
     }
   }
 
-  // Sinh cặp Token: accessToken (7 ngày) & refreshToken (30 ngày)
+  // Access token lasts 2h (covers full games/tournaments cleanly); refresh token matches the 7d httpOnly cookie.
   private static generateTokens(userId: string, role: string): { accessToken: string; refreshToken: string } {
-    const accessOptions: SignOptions = { expiresIn: '7d' };
-    const refreshOptions: SignOptions = { expiresIn: '30d' };
+    const accessOptions: SignOptions = { expiresIn: '2h' };
+    const refreshOptions: SignOptions = { expiresIn: '7d' };
 
     const accessToken = jwt.sign({ userId, role }, this.JWT_ACCESS_SECRET, accessOptions);
     const refreshToken = jwt.sign({ userId, role }, this.JWT_REFRESH_SECRET, refreshOptions);

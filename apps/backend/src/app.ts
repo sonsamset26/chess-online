@@ -6,6 +6,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import swaggerUi from 'swagger-ui-express';
 import { swaggerDocument } from './config/swagger';
+import { isOriginAllowed } from './config/cors';
 import { requestLogger } from './middlewares/logger';
 import { globalErrorHandler } from './middlewares/errorHandler';
 import authRoutes from './modules/auth/auth.routes';
@@ -18,12 +19,19 @@ import mlRoutes from './modules/ml/ml.routes';
 import { ApiResponse } from './utils/apiResponse';
 
 const app: Application = express();
+// Trust first reverse proxy (Render/Railway/Nginx) so HTTPS secure cookies work in production
+app.set('trust proxy', 1);
 
 // Global Middlewares
 app.use(
   cors({
-    origin: true,
-    credentials: true, // Cho phép gửi nhận httpOnly Cookie giữa Client và Server
+    origin: (origin, callback) => {
+      if (isOriginAllowed(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`Origin ${origin} is not allowed by CORS`));
+    },
+    credentials: true,
   })
 );
 app.use(cookieParser()); // Middleware bóc tách Cookie an toàn
@@ -43,7 +51,7 @@ app.use('/api/puzzles', puzzleRoutes);
 
 // 2. GẮN CỔNG TÀI LIỆU SWAGGER UI TẠI /api/docs VÀ REDIRECT /api -> /api/docs
 const swaggerCustomOptions = {
-  customSiteTitle: 'Chess Online API Documentation | https://chessvn.tech',
+  customSiteTitle: 'Chess Online API Documentation',
   customCss: `
     .swagger-ui .topbar { display: none }
     .swagger-ui .info { margin: 20px 0; }
@@ -61,7 +69,7 @@ app.get('/api', (req: Request, res: Response) => {
 app.use('*', (req: Request, res: Response) => {
   return ApiResponse.error(
     res,
-    `Đường dẫn API ${req.originalUrl} không tồn tại trên máy chủ. Xem tài liệu API tại: https://chessvn.tech/api/docs`,
+    `API route ${req.originalUrl} not found. See /api/docs for available endpoints.`,
     404
   );
 });

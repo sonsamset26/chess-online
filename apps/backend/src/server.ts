@@ -5,6 +5,7 @@ import http from 'http';
 import { Server as SocketIOServer } from 'socket.io';
 import app from './app';
 import { connectDB } from './config/db';
+import { isOriginAllowed } from './config/cors';
 import { MatchGateway } from './modules/match/match.gateway';
 
 const PORT = process.env.PORT || 5000;
@@ -15,8 +16,14 @@ const httpServer = http.createServer(app);
 // Khởi tạo Socket.io Gateway hỗ trợ CORS
 const io = new SocketIOServer(httpServer, {
   cors: {
-    origin: '*',
+    origin: (origin, callback) => {
+      if (isOriginAllowed(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`Socket origin ${origin} is not allowed by CORS`));
+    },
     methods: ['GET', 'POST'],
+    credentials: true,
   },
 });
 

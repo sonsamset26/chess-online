@@ -1,10 +1,13 @@
 import dotenv from 'dotenv';
 import bcrypt from 'bcryptjs';
+import { Chess } from 'chess.js';
 import { connectDB } from '../config/db';
 import { User } from '../modules/user/user.model';
 import { Match } from '../modules/match/match.model';
 import { PuzzleModel } from '../modules/puzzle/puzzle.model';
+import { PlayerProfile } from '../modules/ml/profile/player-profile.model';
 import { INITIAL_PUZZLES } from '../modules/puzzle/puzzle.service';
+import { ensureDemoAccountData, DEMO_EMAIL, DEMO_PASSWORD } from '../modules/auth/demo-seed.service';
 
 dotenv.config();
 
@@ -12,20 +15,19 @@ const seedData = async () => {
   try {
     await connectDB();
 
-    console.log('🧹 Đang làm sạch dữ liệu cũ...');
+    console.log('🧹 Cleaning existing collections...');
     await User.deleteMany({});
     await Match.deleteMany({});
     await PuzzleModel.deleteMany({});
+    await PlayerProfile.deleteMany({});
 
-    console.log('🌱 Đang khởi tạo dữ liệu mẫu (Seed Data)...');
-
+    console.log('🌱 Seeding sample users, puzzles, and matches...');
     const defaultPasswordHash = await bcrypt.hash('admin123', 10);
 
-    // 1. Tạo các Tài khoản Mẫu (Users)
-    const admin = await User.create({
+    await User.create({
       email: 'admin@chess.online',
       username: 'chess_admin',
-      name: 'Phan Hồng Sơn (Admin)',
+      name: 'Admin',
       passwordHash: defaultPasswordHash,
       avatarUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=admin',
       eloRating: 2000,
@@ -58,26 +60,37 @@ const seedData = async () => {
       totalGames: 60,
     });
 
-    // 2. Tạo Lịch sử Trận đấu Mẫu (Match)
+    const sampleMoves = ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4', 'Nf6', 'O-O', 'Be7'];
+    const chess = new Chess();
+    sampleMoves.forEach((m) => chess.move(m));
+
     await Match.create({
       whitePlayer: player1._id,
       blackPlayer: player2._id,
-      gameMode: 'PVP_REALTIME',
-      pgn: '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7',
-      finalFen: 'r1bqk2r/1pp1bppp/p1np1n2/4p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1 w kq - 2 6',
-      result: 'WHITE_WIN',
-      movesCount: 5,
+      whiteUserId: player1._id.toString(),
+      blackUserId: player2._id.toString(),
+      whiteUsername: player1.username,
+      blackUsername: player2.username,
+      gameMode: 'PVP_RATED',
+      winnerColor: 'w',
+      endReason: 'RESIGNED',
+      isRated: true,
+      moves: sampleMoves,
+      pgn: chess.pgn(),
+      finalFen: chess.fen(),
+      movesCount: sampleMoves.length,
+      startedAt: new Date(Date.now() - 10 * 60 * 1000),
       endedAt: new Date(),
     });
 
-    // 3. Tạo Bài tập Cờ thế Mẫu (Puzzles) vào MongoDB Atlas
     await PuzzleModel.insertMany(INITIAL_PUZZLES);
+    await ensureDemoAccountData();
 
-    console.log('✅ KHỞI TẠO CÁC COLLECTION VÀ DỮ LIỆU MẪU THÀNH CÔNG!');
-    console.log('📊 Các collection đã được tạo trên MongoDB Cloud: [users, matches, puzzles]');
+    console.log('✅ Seed completed successfully!');
+    console.log(`👤 Demo account ready: ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);
     process.exit(0);
   } catch (error) {
-    console.error('❌ Lỗi seed data:', error);
+    console.error('❌ Seed error:', error);
     process.exit(1);
   }
 };
