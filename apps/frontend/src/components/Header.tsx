@@ -16,7 +16,7 @@ export const Header: React.FC = () => {
 
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-base font-extrabold tracking-tight bg-gradient-to-r from-pink-400 via-rose-300 to-amber-300 bg-clip-text text-transparent">
+            <h1 className="text-base font-extrabold tracking-tight text-white">
               Chess Online
             </h1>
             <span className="px-2 py-0.5 text-[10px] font-semibold bg-pink-500/10 text-pink-300 border border-pink-500/20 rounded-full">

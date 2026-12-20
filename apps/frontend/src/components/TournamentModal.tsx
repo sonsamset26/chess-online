@@ -512,7 +512,7 @@ export const TournamentModal: React.FC<TournamentModalProps> = ({
               {/* BANNER NHÀ VÔ ĐỊCH */}
               {tournament.status === 'FINISHED' && tournament.championId && (
                 <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/20 to-yellow-500/20 border border-amber-500/50 text-center flex flex-col items-center gap-1 shadow-lg shadow-amber-500/10">
-                  <Crown className="w-8 h-8 text-amber-400 animate-bounce" />
+                  <Crown className="w-8 h-8 text-amber-400" />
                   <span className="text-lg font-black text-amber-300 tracking-wide">
                     🏆 Nhà vô địch: {getPlayerName(tournament.championId)}
                   </span>

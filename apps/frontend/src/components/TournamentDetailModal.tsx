@@ -196,7 +196,7 @@ export const TournamentDetailModal: React.FC<TournamentDetailModalProps> = ({
               {/* BANNER QUÁN QUÂN */}
               {tournament.championId && (
                 <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/20 to-yellow-500/20 border border-amber-500/50 text-center flex items-center justify-center gap-2.5 shadow-md shadow-amber-500/10 shrink-0">
-                  <Crown className="w-6 h-6 text-amber-400 shrink-0 animate-bounce" />
+                  <Crown className="w-6 h-6 text-amber-400 shrink-0" />
                   <span className="text-sm font-black text-amber-300 uppercase tracking-wider">
                     🏆 QUÁN QUÂN: {championPlayer?.username || tournament.championId}
                   </span>

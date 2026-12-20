@@ -20,7 +20,7 @@ export const GameControls: React.FC<GameControlsProps> = ({
       <button
         onClick={onReset}
         disabled={disabled}
-        className="flex-1 flex items-center justify-center gap-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold py-2 px-3 rounded-xl transition-all shadow-md shadow-blue-500/20 active:scale-95 text-xs disabled:opacity-50"
+        className="flex-1 flex items-center justify-center gap-1.5 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-white font-semibold py-2 px-3 rounded-xl transition-colors shadow-sm active:scale-95 text-xs disabled:opacity-50"
       >
         <RefreshCw className="w-3.5 h-3.5" />
         <span>Ván mới</span>
@@ -29,10 +29,18 @@ export const GameControls: React.FC<GameControlsProps> = ({
       <button
         onClick={onToggleColor}
         disabled={disabled}
-        className="flex-1 flex items-center justify-center gap-1.5 bg-slate-800/80 hover:bg-slate-800 text-slate-200 font-semibold py-2 px-3 rounded-xl border border-slate-700/80 transition-all active:scale-95 text-xs disabled:opacity-50"
+        className="flex-1 flex items-center justify-center gap-1.5 bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] font-semibold py-2 px-3 rounded-xl border border-[var(--border-subtle)] transition-colors active:scale-95 text-xs disabled:opacity-50"
       >
-        <RotateCcw className="w-3.5 h-3.5 text-blue-400" />
-        <span>Quân: {playerColor === 'w' ? '⚪ Trắng' : '⚫ Đen'}</span>
+        <RotateCcw className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+        <span className="inline-flex items-center gap-1.5">
+          Quân:
+          <span
+            className={`inline-block w-2.5 h-2.5 rounded-full border ${
+              playerColor === 'w' ? 'bg-slate-100 border-slate-300' : 'bg-slate-950 border-slate-500'
+            }`}
+          />
+          {playerColor === 'w' ? 'Trắng' : 'Đen'}
+        </span>
       </button>
     </div>
   );

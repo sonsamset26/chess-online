@@ -93,7 +93,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
         {/* THÔNG BÁO CHO TỪNG BÊN */}
         {isChampion ? (
           <>
-            <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-amber-500/30 to-yellow-400/20 border-2 border-amber-400 flex items-center justify-center text-amber-300 shadow-2xl shadow-amber-500/40 mb-3 animate-bounce">
+            <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-amber-500/30 to-yellow-400/20 border-2 border-amber-400 flex items-center justify-center text-amber-300 shadow-2xl shadow-amber-500/40 mb-3">
               <Crown className="w-10 h-10 text-amber-300" />
             </div>
             <div className="mb-2 flex items-center gap-1.5 justify-center">
@@ -110,7 +110,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           </>
         ) : isPlayerWin ? (
           <>
-            <div className="w-16 h-16 rounded-full bg-emerald-500/20 border-2 border-emerald-500/60 flex items-center justify-center text-emerald-400 shadow-xl shadow-emerald-500/20 mb-3 animate-bounce">
+            <div className="w-16 h-16 rounded-full bg-emerald-500/20 border-2 border-emerald-500/60 flex items-center justify-center text-emerald-400 shadow-xl shadow-emerald-500/20 mb-3">
               <Trophy className="w-8 h-8" />
             </div>
             <h2 className="text-2xl font-black text-emerald-400 tracking-wide mb-1">

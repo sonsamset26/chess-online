@@ -65,11 +65,11 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                 >
                   <div className="flex items-center gap-2.5 md:gap-3 min-w-0">
                     <span
-                      className={`w-6 h-6 md:w-7 md:h-7 rounded-lg flex items-center justify-center font-black text-[10px] md:text-xs shrink-0 ${
+                      className={`w-6 h-6 md:w-7 md:h-7 rounded-lg flex items-center justify-center font-black tabular-nums text-[10px] md:text-xs shrink-0 ${
                         player.rank === 1
-                          ? 'bg-amber-500 text-slate-950'
+                          ? 'bg-amber-400 text-amber-950'
                           : player.rank === 2
-                          ? 'bg-slate-300 text-slate-950'
+                          ? 'bg-slate-200 text-slate-900'
                           : 'bg-pink-600 text-white'
                       }`}
                     >

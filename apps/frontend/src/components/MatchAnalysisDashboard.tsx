@@ -144,7 +144,7 @@ export const MatchAnalysisDashboard: React.FC<MatchAnalysisDashboardProps> = ({
       {/* 1. TIÊU ĐỀ PHÂN TÍCH */}
       <div className="flex items-center justify-between flex-wrap gap-3 pb-4 border-b border-[#243247]">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500/20 to-pink-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+          <div className="w-10 h-10 rounded-2xl bg-pink-500/15 border border-pink-500/30 flex items-center justify-center text-pink-400">
             <BarChart2 className="w-5 h-5" />
           </div>
           <div>
@@ -175,7 +175,7 @@ export const MatchAnalysisDashboard: React.FC<MatchAnalysisDashboardProps> = ({
             <span className="text-emerald-400 font-bold">{Math.round(whiteAcc)}%</span>
             <span className="text-slate-600">|</span>
             <span className="text-[#94A3B8]">Đen:</span>
-            <span className="text-purple-400 font-bold">{Math.round(blackAcc)}%</span>
+            <span className="text-amber-300 font-bold tabular-nums">{Math.round(blackAcc)}%</span>
           </div>
         </div>
       </div>
@@ -232,18 +232,18 @@ export const MatchAnalysisDashboard: React.FC<MatchAnalysisDashboardProps> = ({
               </div>
             </div>
             <div className="text-right">
-              <span className="text-2xl font-black font-mono text-purple-400">{Math.round(blackAcc)}%</span>
+              <span className="text-2xl font-black font-mono tabular-nums text-amber-300">{Math.round(blackAcc)}%</span>
               <span className="text-[10px] text-[#94A3B8] block uppercase font-bold">Chính xác</span>
             </div>
           </div>
           <div className="grid grid-cols-3 gap-2 pt-3 text-center">
             <div className="p-2 rounded-xl bg-[#0B0F19] border border-[#1E293B]">
               <span className="text-[10px] text-[#94A3B8] block">Tổn thất TB</span>
-              <span className="font-mono font-bold text-xs text-white mt-0.5 block">{blackAvgCpl} cp</span>
+              <span className="font-mono font-bold tabular-nums text-xs text-white mt-0.5 block">{blackAvgCpl} cp</span>
             </div>
-            <div className="p-2 rounded-xl bg-purple-500/10 border border-purple-500/20">
-              <span className="text-[10px] text-purple-400 block">Nước tối ưu ★</span>
-              <span className="font-mono font-bold text-xs text-purple-300 mt-0.5 block">
+            <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20">
+              <span className="text-[10px] text-amber-300 block">Nước tối ưu ★</span>
+              <span className="font-mono font-bold tabular-nums text-xs text-amber-200 mt-0.5 block">
                 {classificationCounts.black.BEST + classificationCounts.black.EXCELLENT}
               </span>
             </div>

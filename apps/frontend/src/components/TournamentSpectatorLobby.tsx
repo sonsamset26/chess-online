@@ -130,7 +130,7 @@ export const TournamentSpectatorLobby: React.FC<TournamentSpectatorLobbyProps> =
         <div className="w-full p-4 rounded-2xl bg-[#0F172A] border border-[#2A374A] flex flex-col gap-2.5 text-left relative z-10">
           {tournament.status === 'FINISHED' ? (
             <div className="flex flex-col items-center text-center gap-1.5 py-1">
-              <Crown className="w-7 h-7 text-amber-400 animate-bounce" />
+              <Crown className="w-7 h-7 text-amber-400" />
               <span className="text-base font-black text-amber-300">
                 🏆 Nhà vô địch: {championName}
               </span>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Mail, Lock, User as UserIcon, Crown, ArrowRight } from 'lucide-react';
+import { X, Mail, Lock, User as UserIcon, Crown, ArrowRight, Sparkles } from 'lucide-react';
 import { useGoogleLogin } from '@react-oauth/google';
 import { getApiUrl } from '../utils/apiUrl';
 
@@ -22,6 +22,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isWakingServer, setIsWakingServer] = useState(false);
 
   // Hook Đăng nhập Google OAuth 2.0 chuẩn của @react-oauth/google
   const googleLogin = useGoogleLogin({
@@ -69,6 +70,42 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setError('Đăng nhập Google bị hủy hoặc thất bại');
     },
   });
+
+  const handleDemoLogin = async () => {
+    setError('');
+    setLoading(true);
+    setIsWakingServer(false);
+    const wakeTimer = setTimeout(() => setIsWakingServer(true), 3000);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/auth/demo`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Không thể đăng nhập tài khoản Demo');
+      }
+
+      const userData = {
+        id: data.data.user._id || data.data.user.id,
+        username: data.data.user.name || data.data.user.username,
+        avatarUrl: data.data.user.avatarUrl,
+        eloRating: data.data.user.eloRating || 1540,
+        token: data.data.accessToken || data.data.token,
+      };
+
+      localStorage.setItem('chess_token', userData.token);
+      localStorage.setItem('chess_user', JSON.stringify(userData));
+      onSuccessLogin(userData);
+      onClose();
+    } catch (err: any) {
+      setError(err.message || 'Không thể kết nối đến máy chủ Backend');
+    } finally {
+      clearTimeout(wakeTimer);
+      setIsWakingServer(false);
+      setLoading(false);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -138,7 +175,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Header với Icon Quân Vua & Nền Hồng */}
         <div className="text-center mb-5">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-pink-600 to-rose-500 flex items-center justify-center text-white shadow-lg shadow-pink-500/30 mx-auto mb-3">
+          <div className="w-12 h-12 rounded-2xl bg-pink-700 flex items-center justify-center text-white shadow-sm mx-auto mb-3">
             <Crown className="w-7 h-7 fill-white/20" />
           </div>
           <h2 className="text-xl font-extrabold text-white">
@@ -156,12 +193,30 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         )}
 
+        {/* Free-tier cold start feedback */}
+        {isWakingServer && (
+          <div className="p-2.5 mb-3 rounded-xl bg-[var(--accent-gold-bg)] border border-[var(--accent-gold-border)] text-[var(--accent-gold-text)] text-xs text-center leading-relaxed">
+            Đang đánh thức máy chủ demo (có thể mất 15–30 giây ở lần truy cập đầu tiên)...
+          </div>
+        )}
+
+        {/* Nút Dùng thử 1 chạm (Demo Account cho Nhà tuyển dụng / Xem nhanh) */}
+        <button
+          type="button"
+          onClick={handleDemoLogin}
+          disabled={loading}
+          className="w-full py-2.5 px-4 mb-2.5 rounded-xl bg-[var(--accent-gold-bg)] hover:opacity-90 border border-[var(--accent-gold-border)] text-[var(--accent-gold-text)] font-bold text-xs flex items-center justify-center gap-2 transition-opacity active:scale-95 disabled:opacity-50"
+        >
+          <Sparkles className="w-4 h-4 text-[var(--accent-gold)]" />
+          <span>Dùng thử nhanh tài khoản Demo (1 chạm)</span>
+        </button>
+
         {/* Nút Đăng nhập Nhanh bằng Google OAuth 2.0 */}
         <button
           type="button"
           onClick={() => googleLogin()}
           disabled={loading}
-          className="w-full py-2.5 px-4 mb-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-extrabold text-xs flex items-center justify-center gap-2.5 shadow-md border transition-all active:scale-95 disabled:opacity-50"
+          className="w-full py-2.5 px-4 mb-4 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] font-bold text-xs flex items-center justify-center gap-2.5 shadow-sm border border-[var(--border-subtle)] transition-colors active:scale-95 disabled:opacity-50"
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24">
             <path
@@ -246,7 +301,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 mt-1 rounded-xl bg-gradient-to-r from-pink-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 text-white font-extrabold text-sm shadow-lg shadow-pink-500/30 active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full py-3 mt-1 rounded-xl bg-pink-700 hover:bg-pink-600 text-white font-bold text-sm shadow-sm active:scale-95 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <span>{loading ? 'Đang xử lý...' : isLogin ? 'Đăng nhập' : 'Tạo Tài khoản'}</span>
             <ArrowRight className="w-4 h-4" />

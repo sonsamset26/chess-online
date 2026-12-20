@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["dom", "esnext", "webworker"],
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "outDir": "./.test-dist",
+    "rootDir": "./src",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true
+  },
+  "include": [
+    "src/services/analysis/__tests__/*.test.ts"
+  ]
+}

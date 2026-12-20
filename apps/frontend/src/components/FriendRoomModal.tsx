@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Users, PlusCircle, LogIn, Copy, Check, Loader2, AlertCircle } from 'lucide-react';
+import { X, Users, PlusCircle, LogIn, Copy, Check, Loader2, AlertCircle, Link2 } from 'lucide-react';
 
 interface FriendRoomModalProps {
   isOpen: boolean;
@@ -23,6 +23,7 @@ export const FriendRoomModal: React.FC<FriendRoomModalProps> = ({
   const [view, setView] = useState<'menu' | 'join'>('menu');
   const [inputCode, setInputCode] = useState('');
   const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   if (!isOpen) return null;
 
@@ -31,6 +32,15 @@ export const FriendRoomModal: React.FC<FriendRoomModalProps> = ({
       navigator.clipboard.writeText(createdRoomCode);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  const handleCopyInviteLink = () => {
+    if (createdRoomCode && typeof window !== 'undefined') {
+      const inviteUrl = `${window.location.origin}/?room=${createdRoomCode}`;
+      navigator.clipboard.writeText(inviteUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
     }
   };
 
@@ -59,7 +69,7 @@ export const FriendRoomModal: React.FC<FriendRoomModalProps> = ({
 
         {/* Header Icon & Title */}
         <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-pink-600 to-rose-500 flex items-center justify-center text-white shadow-lg shadow-pink-500/30 mx-auto mb-3">
+          <div className="w-12 h-12 rounded-2xl bg-pink-700 flex items-center justify-center text-white shadow-sm mx-auto mb-3">
             <Users className="w-7 h-7" />
           </div>
           <h2 className="text-xl font-extrabold text-white">Thách Đấu Bạn Bè</h2>
@@ -91,9 +101,18 @@ export const FriendRoomModal: React.FC<FriendRoomModalProps> = ({
               </button>
             </div>
 
-            {copied && <span className="text-[11px] text-emerald-400 font-semibold mb-3">✓ Đã sao chép mã phòng!</span>}
+            {copied && <span className="text-[11px] text-emerald-400 font-semibold mb-2">✓ Đã sao chép mã phòng!</span>}
 
-            <div className="flex items-center gap-2 text-xs text-slate-300 bg-pink-500/10 border border-pink-500/20 px-4 py-2 rounded-full mb-6">
+            <button
+              type="button"
+              onClick={handleCopyInviteLink}
+              className="mb-4 px-4 py-2 rounded-xl bg-[#1E293B] hover:bg-[#243247] border border-[#334155] text-xs font-bold text-slate-200 flex items-center gap-2 transition-colors active:scale-95"
+            >
+              {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Link2 className="w-3.5 h-3.5 text-pink-400" />}
+              <span>{copiedLink ? 'Đã sao chép link mời!' : 'Sao chép link mời vào phòng'}</span>
+            </button>
+
+            <div className="flex items-center gap-2 text-xs text-pink-100 bg-pink-500/10 border border-pink-500/25 px-4 py-2 rounded-full mb-6">
               <Loader2 className="w-4 h-4 text-pink-400 animate-spin" />
               <span>Đang chờ bạn bè nhập mã phòng để vào đấu...</span>
             </div>
@@ -167,7 +186,7 @@ export const FriendRoomModal: React.FC<FriendRoomModalProps> = ({
               <button
                 type="submit"
                 disabled={inputCode.length !== 6}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-pink-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-pink-500/20 active:scale-95 transition-all disabled:opacity-40"
+                className="flex-1 py-2.5 px-4 rounded-xl bg-pink-700 hover:bg-pink-600 text-white font-bold text-xs uppercase tracking-wider shadow-sm active:scale-95 transition-colors disabled:opacity-40"
               >
                 Vào phòng đấu
               </button>

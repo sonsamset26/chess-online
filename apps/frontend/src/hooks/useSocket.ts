@@ -291,10 +291,11 @@ export function useSocket() {
     };
   }, []);
 
-  const joinQueue = (userData: { userId: string; username: string; eloRating?: number }) => {
+  const joinQueue = (userData: { userId: string; username: string; eloRating?: number; timeControl?: { initialTimeMs?: number; incrementMs?: number } }) => {
     const s = socketRef.current || socket;
     if (s && isConnected) {
-      s.emit('join_queue', userData);
+      const token = typeof window !== 'undefined' ? localStorage.getItem('chess_token') || undefined : undefined;
+      s.emit('join_queue', { ...userData, token });
     }
   };
 

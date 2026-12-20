@@ -41,6 +41,7 @@ export const GameReportView: React.FC<GameReportViewProps> = ({
     report.moves.length > 0 ? report.moves.length - 1 : -1
   );
   const [hoveredMove, setHoveredMove] = useState<CompletedMoveAnalysis | null>(null);
+  const [copiedType, setCopiedType] = useState<'fen' | 'pgn' | null>(null);
 
   // Instance Chess độc lập để xem lại nước đi mà không ảnh hưởng tới ván chính
   const replayGame = useMemo(() => new Chess(), []);
@@ -109,6 +110,21 @@ export const GameReportView: React.FC<GameReportViewProps> = ({
     };
   }, [report.moves]);
 
+  const handleCopyFen = () => {
+    navigator.clipboard.writeText(currentFen);
+    setCopiedType('fen');
+    setTimeout(() => setCopiedType(null), 1800);
+  };
+
+  const handleCopyPgn = () => {
+    const pgn = report.moves
+      .map((m, idx) => (idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}. ${m.san}` : m.san))
+      .join(' ');
+    navigator.clipboard.writeText(pgn);
+    setCopiedType('pgn');
+    setTimeout(() => setCopiedType(null), 1800);
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
       <div className="relative w-full max-w-5xl bg-[#1e1e1e] border border-neutral-700/80 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
@@ -123,7 +139,21 @@ export const GameReportView: React.FC<GameReportViewProps> = ({
               </p>
             </div>
           </div>
-          <div className="flex items-center space-x-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopyFen}
+              className="px-2.5 py-1.5 text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700 rounded-lg transition"
+            >
+              {copiedType === 'fen' ? '✓ FEN' : 'Copy FEN'}
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyPgn}
+              className="px-2.5 py-1.5 text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700 rounded-lg transition"
+            >
+              {copiedType === 'pgn' ? '✓ PGN' : 'Copy PGN'}
+            </button>
             {isTournament && onViewBracket && (
               <button
                 onClick={onViewBracket}

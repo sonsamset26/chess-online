@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Chessboard } from 'react-chessboard';
 import { Chess, Square } from 'chess.js';
 import { PlayerColor } from '../hooks/useChessEngine';
+import { useTheme } from '../hooks/useTheme';
 import { sounds } from '../utils/soundEffects';
 import { PromotionModal, PromotionPiece } from './PromotionModal';
 
@@ -24,6 +25,7 @@ export const ChessBoardComponent: React.FC<ChessBoardComponentProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [boardWidth, setBoardWidth] = useState<number>(340);
+  const { isDark } = useTheme();
 
   // States lưu vết ô đang chọn và nước đi cuối cùng
   const [moveFrom, setMoveFrom] = useState<Square | null>(null);
@@ -233,7 +235,7 @@ export const ChessBoardComponent: React.FC<ChessBoardComponentProps> = ({
     >
       <div
         style={{ width: `${boardWidth}px`, height: `${boardWidth}px` }}
-        className="rounded-xl overflow-hidden shadow-2xl border-[3px] border-[#1E293B] bg-[#16202E] flex items-center justify-center shrink-0 transition-all duration-200"
+        className="rounded-xl overflow-hidden board-shadow border-[3px] border-[var(--board-frame)] bg-[var(--bg-card)] flex items-center justify-center shrink-0 transition-colors duration-200"
       >
         <Chessboard
           position={fen}
@@ -245,8 +247,8 @@ export const ChessBoardComponent: React.FC<ChessBoardComponentProps> = ({
           customBoardStyle={{
             borderRadius: '6px',
           }}
-          customDarkSquareStyle={{ backgroundColor: '#D87093' }}
-          customLightSquareStyle={{ backgroundColor: '#FFF0F5' }}
+          customDarkSquareStyle={{ backgroundColor: isDark ? '#B58863' : '#769656' }}
+          customLightSquareStyle={{ backgroundColor: '#F0D9B5' }}
           arePiecesDraggable={!disabled && !pendingPromotion}
           animationDuration={250}
         />
