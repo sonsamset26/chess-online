@@ -1,7 +1,8 @@
-# Operating System Files
+# Operating System & Office Temp Files
 .DS_Store
 Thumbs.db
 Desktop.ini
+~$*
 
 # Node / NPM / Yarn
 node_modules/
@@ -14,20 +15,26 @@ yarn-error.log*
 apps/frontend/.next/
 apps/frontend/out/
 apps/frontend/build/
+apps/frontend/.test-dist/
 
 # NestJS / Backend Build
 apps/backend/dist/
 apps/backend/build/
 
-# Environment Variables (Bảo mật)
+# Environment Variables & Secrets (Bảo mật)
 .env
 .env.*
+!.env.example
 *.env
 *.env.local
 .env.local
 .env.development.local
 .env.test.local
 .env.production.local
+*.pem
+*.key
+*credentials*.json
+*secret*
 
 # IDE / Editors
 .vscode/
