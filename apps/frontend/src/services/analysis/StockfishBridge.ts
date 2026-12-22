@@ -18,8 +18,10 @@ export class StockfishBridge {
   private worker: Worker | null = null;
   private isReady: boolean = false;
   private readyPromise: Promise<void> | null = null;
+  private initTimer: ReturnType<typeof setTimeout> | null = null;
+  private initCleanup?: () => void;
   private activeQueue: Promise<any> = Promise.resolve();
-  private activeReject?: (err: Error) => void;
+  private activeReject?: (err: Error, immediate?: boolean) => void;
 
   constructor() {
     if (typeof window !== 'undefined' && typeof Worker !== 'undefined') {
@@ -45,26 +47,39 @@ export class StockfishBridge {
         return;
       }
 
-      let timer: NodeJS.Timeout | null = null;
+      const worker = this.worker;
+      let settled = false;
+
+      const finish = (markReady: boolean) => {
+        if (settled) return;
+        settled = true;
+        if (this.initTimer) {
+          clearTimeout(this.initTimer);
+          this.initTimer = null;
+        }
+        this.initCleanup = undefined;
+        if (markReady) {
+          this.isReady = true;
+        }
+        worker.removeEventListener('message', handler);
+        resolve();
+      };
+
       const handler = (e: MessageEvent) => {
         const line = typeof e.data === 'string' ? e.data : '';
         if (line.includes('uciok') || line.includes('readyok')) {
-          if (timer) clearTimeout(timer);
-          this.isReady = true;
-          this.worker?.removeEventListener('message', handler);
-          resolve();
+          finish(true);
         }
       };
 
-      this.worker.addEventListener('message', handler);
-      this.worker.postMessage('uci');
-      this.worker.postMessage('isready');
+      this.initCleanup = () => finish(false);
+      worker.addEventListener('message', handler);
+      worker.postMessage('uci');
+      worker.postMessage('isready');
 
       // Timeout dự phòng 12 giây để tải và biên dịch WebAssembly
-      timer = setTimeout(() => {
-        this.isReady = true;
-        this.worker?.removeEventListener('message', handler);
-        resolve();
+      this.initTimer = setTimeout(() => {
+        finish(true);
       }, 12000);
     });
   }
@@ -106,6 +121,10 @@ export class StockfishBridge {
       await this.readyPromise;
     }
 
+    if (!this.worker) {
+      throw new Error('Worker terminated');
+    }
+
     const { depth = 10, movetimeMs, timeoutMs = 5000, abortSignal } = opts;
 
     if (abortSignal?.aborted) {
@@ -133,23 +152,41 @@ export class StockfishBridge {
       };
 
       // Rào chắn đồng bộ UCI Barrier: xả sạch buffer trước khi nhường luồng cho request tiếp theo
-      const drainAndReject = (err: Error) => {
+      const drainAndReject = (err: Error, immediate = false) => {
         cleanup();
-        let drainTimer: NodeJS.Timeout | null = null;
+        if (immediate) {
+          reject(err);
+          return;
+        }
+
+        let drainTimer: ReturnType<typeof setTimeout> | null = null;
+        let drainSettled = false;
+
+        const finishDrain = (rejectErr: Error) => {
+          if (drainSettled) return;
+          drainSettled = true;
+          if (drainTimer) {
+            clearTimeout(drainTimer);
+            drainTimer = null;
+          }
+          worker.removeEventListener('message', drainHandler);
+          this.activeReject = undefined;
+          reject(rejectErr);
+        };
 
         const drainHandler = (e: MessageEvent) => {
           const line = typeof e.data === 'string' ? e.data : '';
           // readyok bảo đảm Stockfish đã hoàn thành xả bestmove từ lệnh stop
           if (line.includes('readyok')) {
-            if (drainTimer) clearTimeout(drainTimer);
-            worker.removeEventListener('message', drainHandler);
-            reject(err);
+            finishDrain(err);
           }
         };
 
+        // Allow terminate() to cancel an in-progress drain immediately
+        this.activeReject = (termErr: Error) => finishDrain(termErr);
+
         drainTimer = setTimeout(() => {
-          worker.removeEventListener('message', drainHandler);
-          reject(err);
+          finishDrain(err);
         }, 400);
 
         worker.addEventListener('message', drainHandler);
@@ -157,9 +194,7 @@ export class StockfishBridge {
           worker.postMessage('stop');
           worker.postMessage('isready');
         } catch (e) {
-          if (drainTimer) clearTimeout(drainTimer);
-          worker.removeEventListener('message', drainHandler);
-          reject(err);
+          finishDrain(err);
         }
       };
 
@@ -248,23 +283,32 @@ export class StockfishBridge {
    * Dọn dẹp và giải phóng tài nguyên Worker
    */
   public terminate(): void {
+    const worker = this.worker;
+    this.worker = null;
+    this.isReady = false;
+
+    if (this.initTimer) {
+      clearTimeout(this.initTimer);
+      this.initTimer = null;
+    }
+    if (this.initCleanup) {
+      this.initCleanup();
+    }
     if (this.activeReject) {
       try {
-        this.activeReject(new Error('Worker terminated'));
+        this.activeReject(new Error('Worker terminated'), true);
       } catch (e) {
         // ignore
       }
       this.activeReject = undefined;
     }
-    if (this.worker) {
+    if (worker) {
       try {
-        this.worker.postMessage('quit');
-        this.worker.terminate();
+        worker.postMessage('quit');
+        worker.terminate();
       } catch (e) {
         // ignore
       }
-      this.worker = null;
-      this.isReady = false;
     }
   }
 }

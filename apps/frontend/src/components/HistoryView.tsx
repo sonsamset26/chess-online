@@ -250,16 +250,18 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 
   return (
     <div className="w-full max-w-4xl mx-auto h-full overflow-hidden flex flex-col p-2 md:p-4">
-      <div className="bg-[#16202E] rounded-2xl border border-[#2A374A] p-4 md:p-6 flex flex-col h-full shadow-2xl justify-between">
-        <div>
+      <div className="bg-[var(--bg-card)] rounded-2xl border border-[var(--border-subtle)] p-4 md:p-6 flex flex-col h-full shadow-sm justify-between">
+        <div className="flex flex-col min-h-0 flex-1">
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-[#2A374A] pb-3 md:pb-4 mb-3 md:mb-4">
+          <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3.5 mb-3.5 shrink-0">
             <div className="flex items-center gap-3">
-              <History className="w-6 h-6 md:w-7 md:h-7 text-pink-500" />
+              <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft-bg)] border border-[var(--accent-soft-border)] flex items-center justify-center text-[var(--accent-soft-text)] shrink-0">
+                <History className="w-5 h-5" />
+              </div>
               <div>
-                <h2 className="text-base md:text-lg font-black text-white">Lịch Sử Thi Đấu</h2>
-                <p className="text-[11px] md:text-xs text-[#94A3B8]">
-                  Danh sách các ván cờ và giải đấu của kỳ thủ <span className="text-pink-400 font-bold">{currentUser.username}</span>
+                <h1 className="text-xl md:text-2xl font-extrabold text-[var(--text-primary)] tracking-tight">Lịch Sử Thi Đấu</h1>
+                <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                  Danh sách các ván cờ và giải đấu của kỳ thủ <span className="text-[var(--accent-soft-text)] font-bold">{currentUser.username}</span>
                 </p>
               </div>
             </div>
@@ -273,13 +275,14 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                 }
               }}
               disabled={activeSubTab === 'matches' ? loading : tournamentsLoading}
-              className="p-2 rounded-xl bg-[#1E293B] hover:bg-[#334155] border border-[#334155] text-[#94A3B8] hover:text-white transition-colors"
+              className="p-2 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
               title="Làm mới danh sách"
+              aria-label="Làm mới danh sách"
             >
               <RefreshCw
                 className={`w-4 h-4 ${
                   (activeSubTab === 'matches' ? loading : tournamentsLoading)
-                    ? 'animate-spin text-pink-400'
+                    ? 'animate-spin text-[var(--accent-primary)]'
                     : ''
                 }`}
               />
@@ -287,13 +290,13 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           </div>
 
           {/* TAB ĐIỀU HƯỚNG: VÁN ĐẤU CÁ NHÂN vs GIẢI ĐẤU */}
-          <div className="flex items-center gap-2 mb-3 md:mb-4 bg-[#0F172A] p-1 rounded-xl border border-[#2A374A] w-fit">
+          <div className="flex items-center gap-2 mb-3 bg-[var(--bg-elevated)] p-1 rounded-xl border border-[var(--border-subtle)] w-fit shrink-0">
             <button
               onClick={() => setActiveSubTab('matches')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 ${
                 activeSubTab === 'matches'
-                  ? 'bg-pink-600 text-white shadow-md'
-                  : 'text-[#94A3B8] hover:text-white hover:bg-[#2A2825]'
+                  ? 'bg-[var(--accent-primary)] text-white shadow-sm'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
               }`}
             >
               <Swords className="w-3.5 h-3.5" />
@@ -301,10 +304,10 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             </button>
             <button
               onClick={() => setActiveSubTab('tournaments')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 ${
                 activeSubTab === 'tournaments'
-                  ? 'bg-amber-600 text-white shadow-md'
-                  : 'text-[#94A3B8] hover:text-white hover:bg-[#2A2825]'
+                  ? 'bg-[var(--accent-primary)] text-white shadow-sm'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
               }`}
             >
               <Trophy className="w-3.5 h-3.5" />
@@ -313,7 +316,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           </div>
 
           {/* Content */}
-          <div className="overflow-y-auto max-h-[calc(100vh-260px)] custom-scrollbar pr-1 md:pr-2">
+          <div className="overflow-y-auto flex-1 custom-scrollbar pr-1">
             {activeSubTab === 'matches' ? (
               // TAB 1: VÁN ĐẤU CÁ NHÂN
               loading ? (
@@ -357,7 +360,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col gap-2.5">
+                <ul className="divide-y divide-[var(--border-subtle)]">
                   {matches.map((m) => {
                     const isWhite = m.whiteUsername === currentUser.username;
                     const myColor = isWhite ? 'w' : 'b';
@@ -368,7 +371,6 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 
                     const eloDelta = isWhite ? m.whiteEloDelta : m.blackEloDelta;
 
-                    // Format thời gian
                     const dateStr = new Date(m.createdAt).toLocaleString('vi-VN', {
                       hour: '2-digit',
                       minute: '2-digit',
@@ -377,7 +379,6 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       year: 'numeric',
                     });
 
-                    // Format Game Mode
                     const gameModeLabel =
                       m.gameMode === 'PV_AI'
                         ? 'Đấu với Bot AI'
@@ -387,7 +388,6 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                         ? 'Đấu Giải Đấu'
                         : 'Đấu Bạn Bè';
 
-                    // Format End Reason
                     const endReasonLabel =
                       m.endReason === 'CHECKMATE'
                         ? 'Chiếu hết'
@@ -407,60 +407,51 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       : null;
 
                     return (
-                      <div
+                      <li
                         key={m._id}
-                        className={`p-3 md:p-4 rounded-2xl border transition-all flex items-center justify-between gap-3 shadow-md ${
-                          isWin
-                            ? 'bg-[#1D241C] border-emerald-500/30 hover:border-emerald-500/60'
-                            : isLose
-                            ? 'bg-[#241C1D] border-rose-500/30 hover:border-rose-500/60'
-                            : 'bg-[#1F1E1B] border-[#2A374A] hover:border-[#4A4742]'
-                        }`}
+                        className="py-3 px-2 hover:bg-[var(--bg-elevated)] transition-colors flex items-center justify-between gap-3"
                       >
                         {/* Cột trái: Kết quả & Đối thủ */}
                         <div className="flex items-center gap-3 md:gap-4 overflow-hidden">
-                          {/* Badge Thắng/Thua */}
                           <div
-                            className={`w-10 h-10 md:w-12 md:h-12 rounded-xl flex items-center justify-center font-black text-xs md:text-sm shrink-0 uppercase tracking-wider ${
+                            className={`w-11 h-11 rounded-xl flex items-center justify-center font-extrabold text-xs shrink-0 uppercase tracking-wide border ${
                               isWin
-                                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
+                                ? 'bg-[var(--accent-soft-bg)] text-[var(--accent-soft-text)] border-[var(--accent-soft-border)]'
                                 : isLose
-                                ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40'
-                                : 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
+                                ? 'bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)]'
+                                : 'bg-[var(--accent-gold-bg)] text-[var(--accent-gold-text)] border-[var(--accent-gold-border)]'
                             }`}
                           >
                             {isWin ? 'Thắng' : isLose ? 'Thua' : 'Hòa'}
                           </div>
 
-                          {/* Thông tin ván cờ */}
                           <div className="overflow-hidden">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-extrabold text-sm md:text-base text-white truncate max-w-[140px] md:max-w-[200px]">
+                              <span className="font-extrabold text-sm md:text-base text-[var(--text-primary)] truncate max-w-[160px] md:max-w-[220px]">
                                 vs {oppName}
                               </span>
                               <span
-                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
                                   m.isRated
-                                    ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
-                                    : 'bg-[#1E293B] text-[#94A3B8] border-[#334155]'
+                                    ? 'bg-[var(--accent-gold-bg)] text-[var(--accent-gold-text)] border-[var(--accent-gold-border)]'
+                                    : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
                                 }`}
                               >
                                 {gameModeLabel}
                               </span>
 
                               {userAccuracy !== null && userAccuracy !== undefined && (
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 flex items-center gap-1 shadow-sm">
-                                  <span>🎯</span>
-                                  <span>{Math.round(userAccuracy)}% chính xác</span>
+                                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--accent-soft-bg)] text-[var(--accent-soft-text)] border border-[var(--accent-soft-border)]">
+                                  {Math.round(userAccuracy)}% chính xác
                                 </span>
                               )}
                             </div>
 
-                            <p className="text-[10px] md:text-[11px] text-[#94A3B8] flex items-center gap-2 mt-0.5">
+                            <p className="text-xs text-[var(--text-muted)] flex items-center gap-2 mt-0.5 leading-snug">
                               <span>{endReasonLabel} ({m.movesCount} nước)</span>
                               <span>•</span>
                               <span className="flex items-center gap-1">
-                                <Calendar className="w-3 h-3 text-[#73716E]" />
+                                <Calendar className="w-3 h-3" />
                                 {dateStr}
                               </span>
                             </p>
@@ -468,16 +459,16 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                         </div>
 
                         {/* Biến động Elo và nút xem lại */}
-                        <div className="flex items-center gap-3 shrink-0">
+                        <div className="flex items-center gap-2.5 shrink-0">
                           {m.isRated && eloDelta !== undefined && (
                             <div className="text-right hidden sm:block">
                               <p
-                                className={`font-mono font-black text-xs md:text-sm ${
+                                className={`font-mono font-black tabular-nums text-xs md:text-sm ${
                                   eloDelta > 0
-                                    ? 'text-emerald-400'
+                                    ? 'text-[var(--accent-soft-text)]'
                                     : eloDelta < 0
-                                    ? 'text-rose-400'
-                                    : 'text-amber-400'
+                                    ? 'text-[var(--danger-text)]'
+                                    : 'text-[var(--accent-gold-text)]'
                                 }`}
                               >
                                 {eloDelta > 0 ? `+${eloDelta}` : eloDelta} Elo
@@ -490,7 +481,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                               const matchToReplay = cachedAnalysis ? { ...m, analysis: cachedAnalysis } : m;
                               onSelectReplay(matchToReplay);
                             }}
-                            className="px-2.5 py-1.5 md:px-3 md:py-1.5 rounded-xl bg-[#0F172A] hover:bg-pink-600 hover:text-white border border-[#334155] text-[#C3C0B8] font-bold text-xs flex items-center gap-1.5 shadow transition-all active:scale-95"
+                            className="px-2.5 py-1.5 md:px-3 md:py-1.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--accent-primary)] text-[var(--text-primary)] hover:text-white border border-[var(--border-subtle)] font-bold text-xs flex items-center gap-1.5 transition-colors active:scale-95"
                             title="Xem lại ván cờ trên bàn"
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -503,22 +494,17 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                                 const matchToAnalyze = cachedAnalysis ? { ...m, analysis: cachedAnalysis } : m;
                                 onOpenAnalysis(matchToAnalyze);
                               }}
-                              className={`px-2.5 py-1.5 md:px-3 md:py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 shadow transition-all active:scale-95 ${
-                                cachedAnalysis
-                                  ? 'bg-emerald-950/60 hover:bg-emerald-600 hover:text-white border-emerald-500/40 text-emerald-300'
-                                  : 'bg-indigo-950/60 hover:bg-indigo-600 hover:text-white border-indigo-500/30 text-indigo-300'
-                              }`}
-                              title={cachedAnalysis ? "Xem báo cáo phân tích sẵn có (0s)" : "Phân tích ván cờ với AI Engine"}
+                              className="px-2.5 py-1.5 md:px-3 md:py-1.5 rounded-xl bg-[var(--accent-soft-bg)] hover:bg-[var(--accent-primary)] text-[var(--accent-soft-text)] hover:text-white border border-[var(--accent-soft-border)] text-xs font-bold flex items-center gap-1.5 transition-colors active:scale-95"
+                              title={cachedAnalysis ? 'Xem báo cáo phân tích sẵn có (0s)' : 'Phân tích ván cờ với Stockfish Engine'}
                             >
-                              <span>📊</span>
-                              <span className="hidden sm:inline">{cachedAnalysis ? 'Báo cáo' : 'Phân tích'}</span>
+                              <span>{cachedAnalysis ? 'Báo cáo' : 'Phân tích'}</span>
                             </button>
                           )}
                         </div>
-                      </div>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               )
             ) : (
               // TAB 2: GIẢI ĐẤU ĐÃ THAM GIA
@@ -572,7 +558,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col gap-2.5">
+                <ul className="divide-y divide-[var(--border-subtle)]">
                   {tournaments.map((t) => {
                     const dateStr = new Date(t.createdAt).toLocaleString('vi-VN', {
                       hour: '2-digit',
@@ -585,73 +571,70 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     const res = t.myResult;
 
                     return (
-                      <div
+                      <li
                         key={t.tournamentId}
-                        className="p-3 md:p-4 rounded-2xl bg-[#0F172A] border border-[#2A374A] hover:border-amber-500/40 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md"
+                        className="py-3 px-2 hover:bg-[var(--bg-elevated)] transition-colors flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
                       >
-                        {/* Cột trái: Tên giải & Badge thành tích */}
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+                          <div className="w-10 h-10 rounded-xl bg-[var(--accent-gold-bg)] border border-[var(--accent-gold-border)] flex items-center justify-center text-[var(--accent-gold-text)] shrink-0">
                             <Trophy className="w-5 h-5" />
                           </div>
                           <div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-black text-white">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-sm font-extrabold text-[var(--text-primary)]">
                                 Giải Đấu #{t.code}
                               </span>
                               {t.status === 'IN_PROGRESS' ? (
                                 res.losses > 0 ? (
-                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40">
-                                    DỪNG BƯỚC ({res.roundName || 'Vòng bảng'})
+                                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--danger-bg)] text-[var(--danger-text)] border border-[var(--danger-border)]">
+                                    Dừng bước ({res.roundName || 'Vòng bảng'})
                                   </span>
                                 ) : (
-                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1 animate-pulse">
-                                    <span>⚔️</span>
-                                    <span>ĐANG THI ĐẤU</span>
+                                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--accent-soft-bg)] text-[var(--accent-soft-text)] border border-[var(--accent-soft-border)]">
+                                    Đang thi đấu
                                   </span>
                                 )
                               ) : res.isChampion ? (
-                                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1">
-                                  <Crown className="w-3 h-3 text-amber-400" />
-                                  <span>VÔ ĐỊCH 🥇</span>
+                                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--accent-gold-bg)] text-[var(--accent-gold-text)] border border-[var(--accent-gold-border)] flex items-center gap-1">
+                                  <Crown className="w-3 h-3" />
+                                  <span>Vô địch</span>
                                 </span>
                               ) : res.placement === 2 ? (
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-400/20 text-slate-300 border border-slate-400/40">
-                                  Á QUÂN 🥈
+                                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
+                                  Á quân
                                 </span>
                               ) : res.placement === 3 ? (
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-700/20 text-amber-500 border border-amber-700/40">
-                                  BÁN KẾT 🥉
+                                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--accent-gold-bg)] text-[var(--accent-gold-text)] border border-[var(--accent-gold-border)]">
+                                  Bán kết
                                 </span>
                               ) : (
-                                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#1E293B] text-[#94A3B8]">
+                                <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] text-[var(--text-muted)]">
                                   {res.roundName || 'Vòng bảng'}
                                 </span>
                               )}
                             </div>
-                            <div className="flex items-center gap-3 text-[11px] text-[#94A3B8] font-medium mt-1">
+                            <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] font-medium mt-1 leading-snug">
                               <span>Quy mô: {t.size} kỳ thủ</span>
                               <span>•</span>
                               <span>Thắng {res.wins} / Thua {res.losses}</span>
                               <span>•</span>
-                              <span className="text-[#63615E]">{dateStr}</span>
+                              <span>{dateStr}</span>
                             </div>
                           </div>
                         </div>
 
-                        {/* Cột phải: Nút mở sơ đồ giải */}
                         <button
                           onClick={() => onOpenTournamentDetail && onOpenTournamentDetail(t.tournamentId || t.code)}
-                          className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 font-bold text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95 shadow-sm"
+                          className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-[var(--accent-gold-bg)] hover:opacity-90 text-[var(--accent-gold-text)] border border-[var(--accent-gold-border)] font-bold text-xs flex items-center justify-center gap-1.5 transition-opacity active:scale-95"
                         >
-                          <Eye className="w-3.5 h-3.5 text-amber-400" />
+                          <Eye className="w-3.5 h-3.5" />
                           <span>Xem Nhánh Đấu</span>
                           <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
                         </button>
-                      </div>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               )
             )}
           </div>
@@ -660,25 +643,25 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         {/* Thanh phân trang Pagination */}
         {activeSubTab === 'matches' ? (
           matches.length > 0 && (
-            <div className="pt-3 mt-2 border-t border-[#2A374A] flex items-center justify-between text-xs text-[#94A3B8] shrink-0">
+            <div className="pt-3 mt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-muted)] shrink-0">
               <span>Tổng số {totalMatches} ván đấu</span>
               {totalPages > 1 && (
                 <div className="flex items-center gap-2">
                   <button
                     disabled={loading || page <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="px-2.5 py-1 rounded-lg bg-[#1E293B] hover:bg-[#334155] border border-[#334155] text-white disabled:opacity-40 disabled:pointer-events-none transition-colors flex items-center gap-1"
+                    className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-semibold disabled:opacity-40 disabled:pointer-events-none transition-colors flex items-center gap-1"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                     <span>Trang trước</span>
                   </button>
-                  <span className="font-mono font-bold text-white px-1">
+                  <span className="font-mono font-bold tabular-nums text-[var(--text-primary)] px-1">
                     {page} / {totalPages}
                   </span>
                   <button
                     disabled={loading || page >= totalPages}
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    className="px-2.5 py-1 rounded-lg bg-[#1E293B] hover:bg-[#334155] border border-[#334155] text-white disabled:opacity-40 disabled:pointer-events-none transition-colors flex items-center gap-1"
+                    className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-semibold disabled:opacity-40 disabled:pointer-events-none transition-colors flex items-center gap-1"
                   >
                     <span>Trang sau</span>
                     <ChevronRight className="w-3.5 h-3.5" />
@@ -689,25 +672,25 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           )
         ) : (
           tournaments.length > 0 && (
-            <div className="pt-3 mt-2 border-t border-[#2A374A] flex items-center justify-between text-xs text-[#94A3B8] shrink-0">
+            <div className="pt-3 mt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-muted)] shrink-0">
               <span>Tổng số {tournamentsTotal} giải đấu</span>
               {tournamentsTotalPages > 1 && (
                 <div className="flex items-center gap-2">
                   <button
                     disabled={tournamentsLoading || tournamentsPage <= 1}
                     onClick={() => setTournamentsPage((p) => Math.max(1, p - 1))}
-                    className="px-2.5 py-1 rounded-lg bg-[#1E293B] hover:bg-[#334155] border border-[#334155] text-white disabled:opacity-40 disabled:pointer-events-none transition-colors flex items-center gap-1"
+                    className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-semibold disabled:opacity-40 disabled:pointer-events-none transition-colors flex items-center gap-1"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                     <span>Trang trước</span>
                   </button>
-                  <span className="font-mono font-bold text-white px-1">
+                  <span className="font-mono font-bold tabular-nums text-[var(--text-primary)] px-1">
                     {tournamentsPage} / {tournamentsTotalPages}
                   </span>
                   <button
                     disabled={tournamentsLoading || tournamentsPage >= tournamentsTotalPages}
                     onClick={() => setTournamentsPage((p) => Math.min(tournamentsTotalPages, p + 1))}
-                    className="px-2.5 py-1 rounded-lg bg-[#1E293B] hover:bg-[#334155] border border-[#334155] text-white disabled:opacity-40 disabled:pointer-events-none transition-colors flex items-center gap-1"
+                    className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-semibold disabled:opacity-40 disabled:pointer-events-none transition-colors flex items-center gap-1"
                   >
                     <span>Trang sau</span>
                     <ChevronRight className="w-3.5 h-3.5" />

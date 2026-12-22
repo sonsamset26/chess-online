@@ -30,6 +30,7 @@ export function useLiveAnalysis(options: UseLiveAnalysisOptions) {
 
   const bridgeRef = useRef<StockfishBridge | null>(null);
   const generationRef = useRef<number>(0);
+  const runIdRef = useRef<number>(0);
   const sessionCacheRef = useRef<Map<string, { bestMoveUci: string; bestMoveSan: string; evalBest: number }>>(new Map());
 
   const queueRef = useRef<LiveAnalysisJob[]>([]);
@@ -67,6 +68,7 @@ export function useLiveAnalysis(options: UseLiveAnalysisOptions) {
     } else {
       // Khi disabled (chuyển mode / replay / tournament): hủy bỏ các tác vụ đang chờ
       generationRef.current += 1;
+      runIdRef.current += 1;
       abortControllerRef.current?.abort();
       abortControllerRef.current = null;
       queueRef.current = [];
@@ -82,17 +84,17 @@ export function useLiveAnalysis(options: UseLiveAnalysisOptions) {
   // Vòng lặp xử lý tuần tự toàn bộ hàng đợi phân tích (Đảm bảo 100% nước đi đều được đánh giá)
   const processQueue = useCallback(async () => {
     if (!enabled || !bridgeRef.current || isProcessingRef.current) return;
+    const myRunId = ++runIdRef.current;
     isProcessingRef.current = true;
     setIsAnalyzing(true);
 
     try {
-      while (queueRef.current.length > 0 && enabled) {
+      while (queueRef.current.length > 0 && enabled && runIdRef.current === myRunId) {
         const currentJob = queueRef.current.shift();
         if (!currentJob) break;
 
         // Bỏ qua nếu job thuộc thế hệ ván cờ cũ (do game reset)
         if (currentJob.generation !== generationRef.current) {
-          inFlightPliesRef.current.delete(currentJob.ply);
           continue;
         }
 
@@ -115,7 +117,7 @@ export function useLiveAnalysis(options: UseLiveAnalysisOptions) {
             sessionCacheRef.current
           );
 
-          if (currentJob.generation === generationRef.current) {
+          if (currentJob.generation === generationRef.current && runIdRef.current === myRunId) {
             let shouldEmit = true;
             setAnalysisByPly((prev) => {
               if (prev[currentJob.ply]?.status === 'ANALYZED' && (prev[currentJob.ply] as any)?.isSynced) {
@@ -136,7 +138,8 @@ export function useLiveAnalysis(options: UseLiveAnalysisOptions) {
             err?.name !== 'AbortError' &&
             err?.message !== 'Analysis aborted' &&
             err?.message !== 'Worker terminated' &&
-            currentJob.generation === generationRef.current
+            currentJob.generation === generationRef.current &&
+            runIdRef.current === myRunId
           ) {
             setAnalysisByPly((prev) => {
               if (prev[currentJob.ply]?.status === 'ANALYZED') return prev;
@@ -160,13 +163,19 @@ export function useLiveAnalysis(options: UseLiveAnalysisOptions) {
             });
           }
         } finally {
-          inFlightPliesRef.current.delete(currentJob.ply);
-          abortControllerRef.current = null;
+          if (currentJob.generation === generationRef.current) {
+            inFlightPliesRef.current.delete(currentJob.ply);
+          }
+          if (abortControllerRef.current === controller) {
+            abortControllerRef.current = null;
+          }
         }
       }
     } finally {
-      isProcessingRef.current = false;
-      setIsAnalyzing(false);
+      if (runIdRef.current === myRunId) {
+        isProcessingRef.current = false;
+        setIsAnalyzing(false);
+      }
     }
   }, [enabled, depth, movetimeMs]);
 
@@ -234,6 +243,7 @@ export function useLiveAnalysis(options: UseLiveAnalysisOptions) {
   // Reset toàn bộ phiên phân tích khi bắt đầu ván cờ mới
   const resetAnalysis = useCallback(() => {
     generationRef.current += 1;
+    runIdRef.current += 1;
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     queueRef.current = [];

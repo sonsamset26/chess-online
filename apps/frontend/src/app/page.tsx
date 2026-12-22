@@ -43,7 +43,7 @@ import { sounds } from '../utils/soundEffects';
 import { getApiUrl } from '../utils/apiUrl';
 import { AnalysisCacheService } from '../services/analysis/AnalysisCacheService';
 import { Chess, Square } from 'chess.js';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, X } from 'lucide-react';
 import { calculateMaterialDetails } from '../utils/chessMaterial';
 
 function isTournamentRoomId(roomId?: string): boolean {
@@ -120,6 +120,7 @@ export default function Home() {
   const [selectedTournamentDetailId, setSelectedTournamentDetailId] = useState<string | null>(null);
   const [historySubTab, setHistorySubTab] = useState<'matches' | 'tournaments'>('matches');
   const [reconnectCountdown, setReconnectCountdown] = useState<number>(45);
+  const [noticeToast, setNoticeToast] = useState<string | null>(null);
   const processedGameOverRef = useRef<string | null>(null);
   const prevStatusRef = useRef<string>('IN_PROGRESS');
 
@@ -161,6 +162,7 @@ export default function Home() {
     isReconnectingMatch,
     createdRoomCode,
     friendRoomError,
+    queueError,
     activeMatch,
     latestMove,
     currentClock,
@@ -168,6 +170,7 @@ export default function Home() {
     disconnectedOpponent,
     forceLogoutMessage,
     clearForceLogoutMessage,
+    clearQueueError,
     registerUser,
     unregisterUser,
     joinQueue,
@@ -483,6 +486,19 @@ export default function Home() {
     }
   }, [isConnected, user, joinFriendRoom]);
 
+  // Surface socket queue errors in non-blocking toast banner
+  useEffect(() => {
+    if (!queueError) return;
+    setNoticeToast(queueError);
+    clearQueueError();
+  }, [queueError, clearQueueError]);
+
+  useEffect(() => {
+    if (!noticeToast) return;
+    const timer = setTimeout(() => setNoticeToast(null), 5000);
+    return () => clearTimeout(timer);
+  }, [noticeToast]);
+
   // Socket tournament listeners
   useEffect(() => {
     if (!socket) return;
@@ -491,7 +507,7 @@ export default function Home() {
       setTournamentData(data.tournament);
     };
     const handleTournamentCancelled = (data: { tournamentId: string; message: string }) => {
-      alert(data.message || 'Giải đấu đã bị hủy bởi chủ phòng.');
+      setNoticeToast(data.message || 'Giải đấu đã bị hủy bởi chủ phòng.');
       setTournamentData(null);
       setIsTournamentModalOpen(false);
     };
@@ -604,25 +620,37 @@ export default function Home() {
     setIsLogoutModalOpen(false);
     setIsGameOverModalOpen(true);
 
-    const isMeWin = resignationEvent.winnerColor === playerColor;
-    setLocalGameOverStatus(resignationEvent.winnerColor === 'w' ? 'WHITE_WIN' : 'BLACK_WIN');
+    const isDrawResult =
+      resignationEvent.winnerColor === 'draw' || resignationEvent.reason === 'DRAW';
 
-    if (resignationEvent.reason === 'TIMEOUT') {
-      setCurrentEndReason('TIMEOUT');
+    if (isDrawResult) {
+      setLocalGameOverStatus('DRAW');
+      setCurrentEndReason('DRAW');
       setCustomGameOverMsg(
-        isMeWin
-          ? (resignationEvent.message || 'Đối thủ đã hết thời gian thi đấu. Bạn thắng!')
-          : 'Bạn đã hết thời gian thi đấu. Bạn thua!'
+        resignationEvent.message ||
+          'Hết thời gian nhưng đối phương không đủ quân để chiếu hết (luật FIDE 6.9). Ván cờ hòa.'
       );
     } else {
-      setCurrentEndReason(resignationEvent.reason === 'DISCONNECT' ? 'ABANDONED' : 'RESIGNED');
-      setCustomGameOverMsg(
-        isMeWin
-          ? (resignationEvent.message || 'Đối thủ đã rời trận hoặc đầu hàng. Bạn thắng!')
-          : resignationEvent.reason === 'DISCONNECT'
-          ? 'Bạn đã ngắt kết nối quá lâu và bị xử thua.'
-          : 'Bạn đã đầu hàng.'
-      );
+      const isMeWin = resignationEvent.winnerColor === playerColor;
+      setLocalGameOverStatus(resignationEvent.winnerColor === 'w' ? 'WHITE_WIN' : 'BLACK_WIN');
+
+      if (resignationEvent.reason === 'TIMEOUT') {
+        setCurrentEndReason('TIMEOUT');
+        setCustomGameOverMsg(
+          isMeWin
+            ? (resignationEvent.message || 'Đối thủ đã hết thời gian thi đấu. Bạn thắng!')
+            : 'Bạn đã hết thời gian thi đấu. Bạn thua!'
+        );
+      } else {
+        setCurrentEndReason(resignationEvent.reason === 'DISCONNECT' ? 'ABANDONED' : 'RESIGNED');
+        setCustomGameOverMsg(
+          isMeWin
+            ? (resignationEvent.message || 'Đối thủ đã rời trận hoặc đầu hàng. Bạn thắng!')
+            : resignationEvent.reason === 'DISCONNECT'
+            ? 'Bạn đã ngắt kết nối quá lâu và bị xử thua.'
+            : 'Bạn đã đầu hàng.'
+        );
+      }
     }
 
     if (resignationEvent.eloResult) {
@@ -875,9 +903,18 @@ export default function Home() {
     setIsGameOverModalOpen(false);
   };
 
-  const handleConfirmLogout = () => {
+  const handleConfirmLogout = async () => {
     leaveActiveSession(true);
     setIsLogoutModalOpen(false);
+    try {
+      await fetch(`${getApiUrl()}/api/v1/auth/logout`, {
+        method: 'POST',
+        credentials: 'include',
+        keepalive: true,
+      });
+    } catch (err) {
+      console.warn('Best-effort logout cookie cleanup failed:', err);
+    }
   };
 
   const handleConfirmLeaveRoom = () => {
@@ -1352,6 +1389,24 @@ export default function Home() {
         onConfirm={handleConfirmLogout}
         onCancel={() => setIsLogoutModalOpen(false)}
       />
+
+      {noticeToast && (
+        <div
+          role="alert"
+          className="fixed bottom-4 right-4 z-50 max-w-sm bg-[var(--bg-card)] border border-[var(--danger-border)] text-[var(--text-primary)] rounded-2xl px-4 py-3 shadow-xl flex items-start gap-3 animate-in fade-in duration-200"
+        >
+          <AlertTriangle className="w-4 h-4 text-[var(--danger-text)] shrink-0 mt-0.5" />
+          <p className="text-xs leading-relaxed flex-1">{noticeToast}</p>
+          <button
+            type="button"
+            onClick={() => setNoticeToast(null)}
+            aria-label="Đóng thông báo"
+            className="text-[var(--text-muted)] hover:text-[var(--text-primary)] p-0.5 rounded-lg hover:bg-[var(--bg-hover)] transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {forceLogoutMessage && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200 select-none">

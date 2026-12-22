@@ -222,7 +222,7 @@ export function useReplayController({
     })
       .then((report) => {
         AnalysisCacheService.saveCache(replayMatch._id, report, replayMatch.moves);
-        if (replayMatch._id && !replayMatch._id.startsWith('local_') && !replayMatch._id.startsWith('game_')) {
+        if (userToken && replayMatch._id && !replayMatch._id.startsWith('local_') && !replayMatch._id.startsWith('game_')) {
           AnalysisCacheService.syncToBackend(replayMatch._id, report, userToken);
         }
         setReplayMatch((prev) => (prev ? { ...prev, analysis: report } : null));

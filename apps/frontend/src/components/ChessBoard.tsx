@@ -247,7 +247,7 @@ export const ChessBoardComponent: React.FC<ChessBoardComponentProps> = ({
           customBoardStyle={{
             borderRadius: '6px',
           }}
-          customDarkSquareStyle={{ backgroundColor: isDark ? '#B58863' : '#769656' }}
+          customDarkSquareStyle={{ backgroundColor: isDark ? '#7D5233' : '#3F683A' }}
           customLightSquareStyle={{ backgroundColor: '#F0D9B5' }}
           arePiecesDraggable={!disabled && !pendingPromotion}
           animationDuration={250}

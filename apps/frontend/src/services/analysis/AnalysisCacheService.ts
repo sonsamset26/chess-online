@@ -153,7 +153,8 @@ export class AnalysisCacheService {
     report: GameAnalysisReport,
     token?: string
   ): Promise<boolean> {
-    if (!matchId || !report) return false;
+    // Endpoint /matches/:id/analysis bắt buộc JWT -> bỏ qua gọn cho khách / chưa đăng nhập để không gây 401
+    if (!matchId || !report || !token) return false;
 
     const payload: AnalysisSummaryPayload = {
       whiteAccuracy: report.summary?.white?.accuracy ?? 0,
@@ -175,10 +176,8 @@ export class AnalysisCacheService {
     try {
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
       };
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
 
       const apiUrl = getApiUrl();
       const res = await fetch(`${apiUrl}/api/v1/matches/${matchId}/analysis`, {

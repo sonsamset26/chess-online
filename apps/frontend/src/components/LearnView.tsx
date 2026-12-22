@@ -122,78 +122,78 @@ export const LearnView: React.FC = () => {
         <div className="flex flex-col gap-3 h-full justify-between">
           
           {/* Top Bar: Chọn Bài Học & Tiến độ */}
-          <div className="p-3 bg-[#16202E] rounded-2xl border border-[#2A374A] flex items-center justify-between shadow-lg shrink-0">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-pink-600 to-rose-500 flex items-center justify-center text-white shadow-md shadow-pink-500/20">
+          <div className="p-3.5 bg-[var(--bg-card)] rounded-2xl border border-[var(--border-subtle)] flex items-center justify-between shadow-sm shrink-0">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-[var(--accent-primary)] flex items-center justify-center text-white shadow-sm">
                 <GraduationCap className="w-4 h-4" />
               </div>
               <div>
-                <span className="text-[10px] font-black text-pink-400 uppercase tracking-wider block">
+                <span className="text-[11px] font-bold text-[var(--accent-soft-text)] uppercase tracking-wider block">
                   {lesson.chapter}
                 </span>
-                <span className="text-xs font-extrabold text-white">
+                <h1 className="text-[21px] font-extrabold text-[var(--text-primary)] leading-tight tracking-tight mt-0.5">
                   {lesson.title}
-                </span>
+                </h1>
               </div>
             </div>
 
-            <span className="text-[10px] font-mono font-bold bg-pink-500/10 text-pink-300 px-2 py-0.5 rounded-full border border-pink-500/20">
+            <span className="text-[11px] font-mono font-bold tabular-nums bg-[var(--accent-soft-bg)] text-[var(--accent-soft-text)] px-2.5 py-0.5 rounded-full border border-[var(--accent-soft-border)]">
               Bước {stepIndex + 1}/{lesson.steps.length}
             </span>
           </div>
 
           {/* Khung Nội Dung Hướng Dẫn & Giải Thích Sư Phạm */}
-          <div className="p-4 bg-[#16202E] rounded-2xl border border-[#2A374A] flex flex-col gap-3 shadow-xl shrink-0">
+          <div className="p-4 bg-[var(--bg-card)] rounded-2xl border border-[var(--border-subtle)] flex flex-col gap-3 shadow-sm shrink-0">
             <div>
-              <div className="flex items-center gap-1.5 text-xs font-bold text-pink-400 mb-1">
+              <h2 className="flex items-center gap-1.5 text-xs font-bold text-[var(--accent-soft-text)] mb-1.5">
                 <BookOpen className="w-4 h-4" />
                 <span>Nhiệm vụ: {currentStep.title}</span>
-              </div>
-              <p className="text-xs text-white leading-relaxed font-semibold">
+              </h2>
+              <p className="text-xs text-[var(--text-primary)] leading-relaxed font-medium text-pretty">
                 {currentStep.instruction}
               </p>
             </div>
 
-            {/* Trạng thái Hoàn thành bước */}
+            {/* Trạng thái Hoàn thành bước (flat inline strip, no nested card) */}
             <div>
               {status === 'IDLE' && (
-                <div className="p-3 rounded-xl bg-[#0F172A] border border-[#2A374A] text-center text-xs font-semibold text-slate-300">
+                <p className="py-2 px-3 rounded-lg bg-[var(--bg-elevated)] text-center text-xs leading-relaxed font-medium text-[var(--text-secondary)]">
                   Hãy thực hiện nước cờ theo chỉ dẫn trên bàn cờ bên trái.
-                </div>
+                </p>
               )}
 
               {status === 'STEP_DONE' && (
-                <div className="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs flex flex-col gap-1.5 shadow-lg animate-in fade-in duration-200">
-                  <div className="flex items-center gap-2 font-extrabold text-sm">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>CHÍNH XÁC TUYỆT VỜI!</span>
+                <div className="py-2.5 px-3 rounded-lg bg-[var(--accent-soft-bg)] text-[var(--accent-soft-text)] text-xs flex flex-col gap-1">
+                  <div className="flex items-center gap-2 font-bold text-xs">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>Chính xác!</span>
                   </div>
-                  <p className="text-[11px] text-emerald-200 leading-relaxed font-medium">
+                  <p className="text-xs leading-relaxed text-pretty">
                     {currentStep.explanation}
                   </p>
                 </div>
               )}
 
               {status === 'FAILED' && (
-                <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-center text-xs font-extrabold flex items-center justify-center gap-2 shadow-lg">
-                  <XCircle className="w-4 h-4 text-rose-400 shrink-0" />
-                  <span>NƯỚC ĐI CHƯA ĐÚNG! Hãy thử kéo lại theo hướng dẫn.</span>
+                <div className="py-2.5 px-3 rounded-lg bg-[var(--danger-bg)] text-[var(--danger-text)] text-center text-xs leading-relaxed font-bold flex items-center justify-center gap-2">
+                  <XCircle className="w-4 h-4 shrink-0" />
+                  <span>Nước đi chưa đúng! Hãy thử kéo lại theo hướng dẫn.</span>
                 </div>
               )}
             </div>
 
             {/* Gợi Ý Nối Tiếp */}
             {showHint && (
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs flex items-center gap-2 animate-in fade-in duration-200">
-                <Lightbulb className="w-4 h-4 text-amber-400 shrink-0" />
+              <div className="py-2.5 px-3 rounded-lg bg-[var(--accent-gold-bg)] text-[var(--accent-gold-text)] text-xs leading-relaxed flex items-start gap-2">
+                <Lightbulb className="w-4 h-4 shrink-0 mt-0.5" />
                 <span><strong>Gợi ý:</strong> {currentStep.hint}</span>
               </div>
             )}
           </div>
 
           {/* Menu Danh Sách Các Bài Học Nhập Môn */}
-          <div className="p-3 bg-[#16202E] rounded-2xl border border-[#2A374A] flex flex-col gap-1.5 shadow-xl max-h-36 overflow-y-auto custom-scrollbar">
-            <span className="text-[10px] font-black text-[#94A3B8] uppercase tracking-wider px-1">Danh mục bài học:</span>
+          <div className="p-3 bg-[var(--bg-card)] rounded-2xl border border-[var(--border-subtle)] flex flex-col gap-2 shadow-sm max-h-36 overflow-y-auto custom-scrollbar">
+            <span className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider px-1">Danh mục bài học</span>
             <div className="grid grid-cols-2 gap-1.5">
               {LESSONS_DATA.map((l, idx) => (
                 <button
@@ -202,10 +202,10 @@ export const LearnView: React.FC = () => {
                     setLessonIndex(idx);
                     setStepIndex(0);
                   }}
-                  className={`py-1.5 px-2.5 rounded-lg text-left text-xs font-bold truncate transition-all ${
+                  className={`py-1.5 px-2.5 rounded-lg text-left text-xs font-bold truncate transition-colors ${
                     idx === lessonIndex
-                      ? 'bg-pink-600 text-white shadow-md'
-                      : 'bg-[#1E293B] text-[#CBD5E1] hover:bg-[#2A374A] hover:text-white'
+                      ? 'bg-[var(--accent-primary)] text-white shadow-sm'
+                      : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {l.title}
@@ -215,11 +215,11 @@ export const LearnView: React.FC = () => {
           </div>
 
           {/* Bảng Điều Khiển Nút Thao Tác (Gợi ý, Làm lại, Tiếp tục) */}
-          <div className="p-4 bg-[#16202E] rounded-2xl border border-[#2A374A] flex flex-col gap-2.5 shadow-xl shrink-0">
+          <div className="p-4 bg-[var(--bg-card)] rounded-2xl border border-[var(--border-subtle)] flex flex-col gap-2.5 shadow-sm shrink-0">
             {status === 'STEP_DONE' ? (
               <button
                 onClick={handleNextStep}
-                className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 active:scale-95 transition-all animate-pulse"
+                className="w-full py-3 px-4 rounded-xl bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-white font-bold text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 active:scale-95 transition-colors"
               >
                 <span>{isLastStepOfLesson ? 'Hoàn Thành & Sang Bài Mới' : 'Bước Tiếp Theo'}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -228,15 +228,15 @@ export const LearnView: React.FC = () => {
               <div className="flex gap-2">
                 <button
                   onClick={() => setShowHint(!showHint)}
-                  className="flex-1 py-2.5 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+                  className="flex-1 py-2.5 px-3 rounded-xl bg-[var(--accent-gold-bg)] hover:opacity-90 text-[var(--accent-gold-text)] border border-[var(--accent-gold-border)] text-xs font-bold flex items-center justify-center gap-1.5 transition-opacity"
                 >
-                  <Lightbulb className="w-4 h-4 text-amber-400" />
+                  <Lightbulb className="w-4 h-4" />
                   <span>{showHint ? 'Ẩn gợi ý' : 'Gợi ý'}</span>
                 </button>
 
                 <button
                   onClick={handleRetryStep}
-                  className="flex-1 py-2.5 px-3 rounded-xl bg-[#2A374A] hover:bg-[#3B3835] text-[#CBD5E1] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                  className="flex-1 py-2.5 px-3 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <RotateCcw className="w-4 h-4" />
                   <span>Làm lại</span>

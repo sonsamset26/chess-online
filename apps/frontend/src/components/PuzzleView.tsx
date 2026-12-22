@@ -152,75 +152,81 @@ export const PuzzleView: React.FC = () => {
         <div className="flex flex-col gap-3 h-full justify-between">
           
           {/* Top Bar: Thẻ Tiêu đề & Cấp độ */}
-          <div className="p-3 bg-[#16202E] rounded-2xl border border-[#2A374A] flex items-center justify-between shadow-lg shrink-0">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-pink-600/20 border border-pink-500/30 flex items-center justify-center text-pink-400">
+          <div className="p-3.5 bg-[var(--bg-card)] rounded-2xl border border-[var(--border-subtle)] flex items-center justify-between shadow-sm shrink-0">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft-bg)] border border-[var(--accent-soft-border)] flex items-center justify-center text-[var(--accent-soft-text)]">
                 <Puzzle className="w-4 h-4" />
               </div>
               <div>
-                <span className="text-[10px] font-black text-pink-400 uppercase tracking-wider block flex items-center gap-1">
+                <span className="text-[11px] font-bold text-[var(--accent-soft-text)] uppercase tracking-wider flex items-center gap-1.5">
                   <span>Bài tập #{currentIndex + 1} / {puzzlesList.length}</span>
-                  {isCloudLoaded && <span className="text-[9px] text-emerald-400 flex items-center gap-0.5"><Cloud className="w-3 h-3" /> MongoDB</span>}
+                  {isCloudLoaded && (
+                    <span className="text-[10px] text-[var(--accent-primary)] flex items-center gap-0.5">
+                      <Cloud className="w-3 h-3" /> MongoDB
+                    </span>
+                  )}
                 </span>
-                <span className="text-xs font-extrabold text-white">
+                <h1 className="text-[21px] font-extrabold text-[var(--text-primary)] leading-tight tracking-tight mt-0.5">
                   {puzzle.title}
-                </span>
+                </h1>
               </div>
             </div>
 
-            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-              puzzle.difficulty === 'Dễ' ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' :
-              puzzle.difficulty === 'Trung bình' ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' :
-              'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+            <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+              puzzle.difficulty === 'Dễ'
+                ? 'bg-[var(--accent-soft-bg)] text-[var(--accent-soft-text)] border-[var(--accent-soft-border)]'
+                : puzzle.difficulty === 'Trung bình'
+                ? 'bg-[var(--accent-gold-bg)] text-[var(--accent-gold-text)] border-[var(--accent-gold-border)]'
+                : 'bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)]'
             }`}>
-              🧩 {puzzle.rating} Elo
+              {puzzle.rating} Elo
             </span>
           </div>
 
           {/* Khung Thông Tin & Mô Tả Bài Tập */}
-          <div className="p-4 bg-[#16202E] rounded-2xl border border-[#2A374A] flex flex-col gap-3 shadow-xl shrink-0">
-            <div className="border-b border-[#2A374A] pb-2">
-              <h3 className="font-bold text-xs text-white mb-1">Mô tả nhiệm vụ:</h3>
-              <p className="text-xs text-[#94A3B8] leading-relaxed">{puzzle.description}</p>
+          <div className="p-4 bg-[var(--bg-card)] rounded-2xl border border-[var(--border-subtle)] flex flex-col gap-3 shadow-sm shrink-0">
+            <div className="border-b border-[var(--border-subtle)] pb-2.5">
+              <h2 className="font-bold text-xs text-[var(--text-primary)] mb-1">Mô tả nhiệm vụ</h2>
+              <p className="text-xs text-[var(--text-muted)] leading-relaxed">{puzzle.description}</p>
             </div>
 
-            {/* Trạng thái Giải Đố */}
-            <div className="mt-1">
+            {/* Trạng thái Giải Đố (flat inline banner, no nested card) */}
+            <div>
               {status === 'IDLE' && (
-                <div className="p-3 rounded-xl bg-[#0F172A] border border-[#2A374A] text-center text-xs font-semibold text-slate-300">
-                  Lượt đi của quân <strong className={puzzle.turn === 'w' ? 'text-amber-300' : 'text-pink-400'}>{puzzle.turn === 'w' ? 'Trắng' : 'Đen'}</strong>. Hãy tìm nước đi tối ưu!
-                </div>
+                <p className="py-2 px-3 rounded-lg bg-[var(--bg-elevated)] text-center text-xs leading-relaxed font-medium text-[var(--text-secondary)]">
+                  Lượt đi của quân <strong className="text-[var(--text-primary)]">{puzzle.turn === 'w' ? 'Trắng' : 'Đen'}</strong>. Hãy tìm nước đi tối ưu!
+                </p>
               )}
 
               {status === 'SOLVED' && (
-                <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-center text-xs font-extrabold flex items-center justify-center gap-2 shadow-lg">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+                <div className="py-2.5 px-3 rounded-lg bg-[var(--accent-soft-bg)] text-[var(--accent-soft-text)] text-center text-xs leading-relaxed font-bold flex items-center justify-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>Nước đi chính xác! Bạn đã tìm ra lời giải.</span>
                 </div>
               )}
 
               {status === 'FAILED' && (
-                <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-center text-xs font-extrabold flex items-center justify-center gap-2 shadow-lg">
-                  <XCircle className="w-5 h-5 text-rose-400 shrink-0" />
-                  <span>Chưa chính xác. Bạn hãy bấm "Thử lại" để tìm phương án khác.</span>
+                <div className="py-2.5 px-3 rounded-lg bg-[var(--danger-bg)] text-[var(--danger-text)] text-center text-xs leading-relaxed font-bold flex items-center justify-center gap-2">
+                  <XCircle className="w-4 h-4 shrink-0" />
+                  <span>Chưa chính xác. Bạn hãy bấm &ldquo;Thử lại&rdquo; để tìm phương án khác.</span>
                 </div>
               )}
             </div>
 
             {/* Gợi Ý Nối Tiếp */}
             {showHint && (
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs flex items-center gap-2 animate-in fade-in duration-200">
-                <Lightbulb className="w-4 h-4 text-amber-400 shrink-0" />
+              <div className="py-2.5 px-3 rounded-lg bg-[var(--accent-gold-bg)] text-[var(--accent-gold-text)] text-xs leading-relaxed flex items-start gap-2">
+                <Lightbulb className="w-4 h-4 shrink-0 mt-0.5" />
                 <span><strong>Gợi ý:</strong> {puzzle.hint}</span>
               </div>
             )}
           </div>
 
           {/* Bảng Điều Khiển Nút Thao Tác */}
-          <div className="p-4 bg-[#16202E] rounded-2xl border border-[#2A374A] flex flex-col gap-2.5 shadow-xl shrink-0">
+          <div className="p-4 bg-[var(--bg-card)] rounded-2xl border border-[var(--border-subtle)] flex flex-col gap-2.5 shadow-sm shrink-0">
             <button
               onClick={handleNextPuzzle}
-              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-pink-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-pink-500/20 flex items-center justify-center gap-2 active:scale-95 transition-all"
+              className="w-full py-3 px-4 rounded-xl bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-white font-bold text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 active:scale-95 transition-colors"
             >
               <span>Bài Tiếp Theo</span>
               <ArrowRight className="w-4 h-4" />
@@ -229,15 +235,15 @@ export const PuzzleView: React.FC = () => {
             <div className="flex gap-2">
               <button
                 onClick={() => setShowHint(!showHint)}
-                className="flex-1 py-2.5 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+                className="flex-1 py-2.5 px-3 rounded-xl bg-[var(--accent-gold-bg)] hover:opacity-90 text-[var(--accent-gold-text)] border border-[var(--accent-gold-border)] text-xs font-bold flex items-center justify-center gap-1.5 transition-opacity"
               >
-                <Lightbulb className="w-4 h-4 text-amber-400" />
+                <Lightbulb className="w-4 h-4" />
                 <span>{showHint ? 'Ẩn gợi ý' : 'Gợi ý'}</span>
               </button>
 
               <button
                 onClick={handleRetry}
-                className="flex-1 py-2.5 px-3 rounded-xl bg-[#2A374A] hover:bg-[#3B3835] text-[#CBD5E1] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                className="flex-1 py-2.5 px-3 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>Thử lại</span>

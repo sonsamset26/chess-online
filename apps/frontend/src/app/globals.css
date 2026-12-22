@@ -36,7 +36,7 @@
   --danger-border: #FCA5A5;
 
   --board-light: #F0D9B5;
-  --board-dark: #769656;
+  --board-dark: #3F683A;
   --board-frame: #D5DDD8;
 }
 
@@ -69,7 +69,7 @@ html.dark {
   --danger-border: #7F3939;
 
   --board-light: #F0D9B5;
-  --board-dark: #B58863;
+  --board-dark: #7D5233;
   --board-frame: #4A4640;
 }
 

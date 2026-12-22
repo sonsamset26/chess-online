@@ -1,5 +1,6 @@
 import React from 'react';
 import { Trophy } from 'lucide-react';
+
 interface CurrentUser {
   id?: string;
   username: string;
@@ -40,63 +41,69 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
 
   return (
     <div className="w-full max-w-4xl mx-auto h-full overflow-hidden flex flex-col p-2 md:p-4">
-      <div className="bg-[#16202E] rounded-2xl border border-[#2A374A] p-4 md:p-6 flex flex-col h-full shadow-2xl">
-        <div className="flex items-center gap-3 border-b border-[#2A374A] pb-3 md:pb-4 mb-3 md:mb-4">
-          <Trophy className="w-6 h-6 md:w-7 md:h-7 text-amber-400" />
+      <div className="bg-[var(--bg-card)] rounded-2xl border border-[var(--border-subtle)] p-4 md:p-6 flex flex-col h-full shadow-sm">
+        <div className="flex items-center gap-3 border-b border-[var(--border-subtle)] pb-3.5 mb-2">
+          <div className="w-10 h-10 rounded-xl bg-[var(--accent-gold-bg)] border border-[var(--accent-gold-border)] flex items-center justify-center text-[var(--accent-gold-text)] shrink-0">
+            <Trophy className="w-5 h-5" />
+          </div>
           <div>
-            <h2 className="text-base md:text-lg font-black text-white">Bảng Xếp Hạng Kỳ Thủ</h2>
-            <p className="text-[11px] md:text-xs text-[#94A3B8]">
-              Danh sách những người chơi có điểm xếp hạng cao nhất
+            <h1 className="text-xl md:text-2xl font-extrabold text-[var(--text-primary)] tracking-tight">
+              Bảng xếp hạng kỳ thủ
+            </h1>
+            <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+              Danh sách những người chơi có điểm Elo cao nhất hệ thống
             </p>
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 md:pr-2">
+        <div className="flex-1 overflow-y-auto custom-scrollbar pr-1">
           {isLoading ? (
-            <div className="flex items-center justify-center h-48 text-[#94A3B8] text-xs">
+            <div className="flex items-center justify-center h-48 text-[var(--text-muted)] text-xs">
               Đang tải danh sách xếp hạng...
             </div>
           ) : (
-            <div className="flex flex-col gap-2">
+            <ul className="divide-y divide-[var(--border-subtle)]">
               {displayPlayers.map((player) => (
-                <div
+                <li
                   key={player.rank}
-                  className="flex items-center justify-between p-3 rounded-xl bg-[#1E293B] border border-[#334155]"
+                  className="flex items-center justify-between py-3 px-2 hover:bg-[var(--bg-elevated)] transition-colors"
                 >
-                  <div className="flex items-center gap-2.5 md:gap-3 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0">
                     <span
-                      className={`w-6 h-6 md:w-7 md:h-7 rounded-lg flex items-center justify-center font-black tabular-nums text-[10px] md:text-xs shrink-0 ${
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center font-black tabular-nums text-xs shrink-0 ${
                         player.rank === 1
                           ? 'bg-amber-400 text-amber-950'
                           : player.rank === 2
                           ? 'bg-slate-200 text-slate-900'
-                          : 'bg-pink-600 text-white'
+                          : 'bg-[var(--accent-primary)] text-white'
                       }`}
                     >
                       #{player.rank}
                     </span>
                     <img
                       src={player.avatar}
-                      alt="Avatar"
+                      alt={`Ảnh đại diện ${player.name}`}
                       referrerPolicy="no-referrer"
                       onError={(e) => {
                         e.currentTarget.onerror = null;
                         e.currentTarget.src = `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(player.name)}`;
                       }}
-                      className="w-8 h-8 md:w-9 md:h-9 rounded-lg bg-[#243247] shrink-0 object-cover"
+                      className="w-9 h-9 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] shrink-0 object-cover"
                     />
                     <div className="min-w-0">
-                      <p className="font-bold text-xs md:text-sm text-[#FFFFFF] truncate">{player.name}</p>
-                      <p className="text-[10px] md:text-[11px] text-[#94A3B8]">Thắng: {player.wins} trận</p>
+                      <p className="font-bold text-sm text-[var(--text-primary)] truncate">{player.name}</p>
+                      <p className="text-xs text-[var(--text-muted)] leading-snug">Thắng: {player.wins} trận</p>
                     </div>
                   </div>
 
                   <div className="text-right shrink-0">
-                    <p className="font-black text-sm md:text-base text-amber-400 font-mono">🏆 {player.elo}</p>
+                    <p className="font-black text-sm md:text-base text-[var(--accent-gold-text)] font-mono tabular-nums">
+                      {player.elo} Elo
+                    </p>
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </div>
       </div>

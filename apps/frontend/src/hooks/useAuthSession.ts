@@ -60,6 +60,13 @@ export function useAuthSession() {
                 headers: { Authorization: `Bearer ${newToken}` },
               });
             }
+          } else if (refreshRes.status === 401 || refreshRes.status === 403) {
+            // Only clear session on explicit auth rejection; preserve on 5xx / network errors (e.g. cold start)
+            if (!cancelled) {
+              clearSessionLocalStorage(true);
+              setUser(null);
+            }
+            return;
           }
         }
 

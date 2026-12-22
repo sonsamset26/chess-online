@@ -44,8 +44,8 @@ export function useGameOverFlow(onAnalysisComplete?: () => void) {
         // 2. Lưu vào LocalStorage LRU Cache bền vững (kép theo matchId và chuỗi nước đi)
         AnalysisCacheService.saveCache(matchIdOrKey, report, moves);
 
-        // 3. Đồng bộ dữ liệu tóm tắt siêu nhẹ lên máy chủ MongoDB
-        if (matchIdOrKey && !matchIdOrKey.startsWith('game_') && !matchIdOrKey.startsWith('local_')) {
+        // 3. Đồng bộ dữ liệu tóm tắt siêu nhẹ lên máy chủ MongoDB (chỉ khi đã đăng nhập JWT)
+        if (token && matchIdOrKey && !matchIdOrKey.startsWith('game_') && !matchIdOrKey.startsWith('local_')) {
           AnalysisCacheService.syncToBackend(matchIdOrKey, report, token);
         }
       } catch (err: any) {
@@ -89,7 +89,7 @@ export function useGameOverFlow(onAnalysisComplete?: () => void) {
         });
 
         AnalysisCacheService.saveCache(matchIdOrKey, report, moves);
-        if (matchIdOrKey && !matchIdOrKey.startsWith('game_') && !matchIdOrKey.startsWith('local_')) {
+        if (token && matchIdOrKey && !matchIdOrKey.startsWith('game_') && !matchIdOrKey.startsWith('local_')) {
           AnalysisCacheService.syncToBackend(matchIdOrKey, report, token);
         }
 

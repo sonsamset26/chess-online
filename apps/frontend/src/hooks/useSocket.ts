@@ -1,8 +1,7 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { Square } from 'chess.js';
-
-const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL || (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5000');
+import { getApiUrl } from '../utils/apiUrl';
 
 export interface PlayerInfo {
   userId: string;
@@ -109,6 +108,7 @@ export function useSocket() {
   // States cho phòng bạn bè & sự kiện đối thủ đầu hàng/F5/Hết giờ
   const [createdRoomCode, setCreatedRoomCode] = useState<string | null>(null);
   const [friendRoomError, setFriendRoomError] = useState<string | null>(null);
+  const [queueError, setQueueError] = useState<string | null>(null);
   const [resignationEvent, setResignationEvent] = useState<ResignationData | null>(null);
 
   // States cho sự kiện Cầu hòa (Mutual Draw Offer - FIDE 9.1)
@@ -125,7 +125,8 @@ export function useSocket() {
   const [syncedAnalysis, setSyncedAnalysis] = useState<{ roomId: string; ply: number; analysis: any } | null>(null);
 
   useEffect(() => {
-    const socketInstance = io(SOCKET_URL, {
+    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || getApiUrl();
+    const socketInstance = io(socketUrl, {
       transports: ['websocket', 'polling'],
       autoConnect: true,
     });
@@ -163,6 +164,7 @@ export function useSocket() {
     });
 
     socketInstance.on('queue_joined', () => {
+      setQueueError(null);
       setIsSearchingQueue(true);
     });
 
@@ -173,7 +175,7 @@ export function useSocket() {
     socketInstance.on('queue_error', (data: { message: string }) => {
       console.warn('⚠️ [Socket.io Client] Queue Error:', data.message);
       setIsSearchingQueue(false);
-      alert(data.message || 'Không thể tham gia hàng chờ xếp hạng.');
+      setQueueError(data.message || 'Không thể tham gia hàng chờ xếp hạng.');
     });
 
     socketInstance.on('friend_room_created', (data: { roomCode: string; roomId: string }) => {
@@ -311,7 +313,8 @@ export function useSocket() {
     const s = socketRef.current || socket;
     if (s && isConnected) {
       setFriendRoomError(null);
-      s.emit('create_friend_room', userData);
+      const token = typeof window !== 'undefined' ? localStorage.getItem('chess_token') || undefined : undefined;
+      s.emit('create_friend_room', { ...userData, token });
     }
   };
 
@@ -319,7 +322,8 @@ export function useSocket() {
     const s = socketRef.current || socket;
     if (s && isConnected) {
       setFriendRoomError(null);
-      s.emit('join_friend_room', { roomCode, ...userData });
+      const token = typeof window !== 'undefined' ? localStorage.getItem('chess_token') || undefined : undefined;
+      s.emit('join_friend_room', { roomCode, ...userData, token });
     }
   };
 
@@ -423,9 +427,13 @@ export function useSocket() {
     }
   };
 
-  const clearForceLogoutMessage = () => {
+  const clearForceLogoutMessage = useCallback(() => {
     setForceLogoutMessage(null);
-  };
+  }, []);
+
+  const clearQueueError = useCallback(() => {
+    setQueueError(null);
+  }, []);
 
   return {
     socket,
@@ -434,6 +442,7 @@ export function useSocket() {
     isReconnectingMatch,
     createdRoomCode,
     friendRoomError,
+    queueError,
     activeMatch,
     latestMove,
     currentClock,
@@ -444,6 +453,7 @@ export function useSocket() {
     forceLogoutMessage,
     syncedAnalysis,
     clearForceLogoutMessage,
+    clearQueueError,
     registerUser,
     unregisterUser,
     joinQueue,
