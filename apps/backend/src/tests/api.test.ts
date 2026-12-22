@@ -33,6 +33,13 @@ test('Protected endpoints reject unauthenticated requests with 401', async () =>
       const res = await fetch(`${baseUrl}${path}`);
       assert.equal(res.status, 401, `Expected 401 for ${path}, got ${res.status}`);
     }
+
+    const saveAnalysisRes = await fetch(`${baseUrl}/api/v1/matches/fake-match-id/analysis`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ whiteAccuracy: 90, blackAccuracy: 90 }),
+    });
+    assert.equal(saveAnalysisRes.status, 401);
   });
 });
 

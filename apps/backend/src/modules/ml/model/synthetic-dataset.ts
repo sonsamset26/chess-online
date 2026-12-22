@@ -27,6 +27,30 @@ export const CLUSTER_STYLE_DESCRIPTIONS: Record<number, string> = {
 };
 
 /**
+ * Tâm chuẩn (mean vector 8 chiều) của 4 phong cách archetype theo đúng thứ tự CLUSTER_STYLE_NAMES[0..3]
+ */
+export const ARCHETYPE_CENTERS: readonly number[][] = [
+  [25, 45, 55, 0.04, 0.12, 0.18, 0.24, 3200],  // 0: Tiến công
+  [15, 22, 20, 0.02, 0.04, 0.03, 0.06, 11500], // 1: Toàn diện
+  [28, 42, 85, 0.03, 0.09, 0.26, 0.32, 6500],  // 2: Đột biến
+  [12, 68, 35, 0.01, 0.19, 0.08, 0.14, 8000],  // 3: Phòng thủ
+];
+
+const ARCHETYPE_JITTERS: readonly number[][] = [
+  [6, 10, 12, 0.02, 0.04, 0.05, 0.06, 600],
+  [4, 5, 5, 0.01, 0.02, 0.01, 0.03, 1800],
+  [7, 9, 15, 0.02, 0.03, 0.06, 0.07, 1200],
+  [3, 14, 8, 0.01, 0.05, 0.03, 0.04, 1400],
+];
+
+const ARCHETYPE_MINS: readonly number[][] = [
+  [5, 15, 20, 0, 0, 0, 0, 1000],
+  [3, 8, 5, 0, 0, 0, 0, 5000],
+  [10, 15, 40, 0, 0, 0, 0, 2000],
+  [2, 30, 10, 0, 0, 0, 0, 3000],
+];
+
+/**
  * Tạo tập dữ liệu Bootstrap (120 mẫu) mô phỏng 4 phong cách cờ vua điển hình
  * giúp hệ thống có thể khởi động lạnh (Cold-start) ngay lập tức
  */
@@ -37,60 +61,13 @@ export function generateBootstrapProfiles(): number[][] {
     return Math.max(min, val + (Math.random() * 2 - 1) * jitter);
   }
 
-  // Cụm 0: Tấn công Tốc độ (Thinking time thấp ~3s, CPL trung bình, time pressure blunder cao)
-  for (let i = 0; i < 30; i++) {
-    dataset.push([
-      addJitter(25, 6, 5),     // openingCpl
-      addJitter(45, 10, 15),   // middlegameCpl
-      addJitter(55, 12, 20),   // endgameCpl
-      addJitter(0.04, 0.02, 0),// openingBlunderRate
-      addJitter(0.12, 0.04, 0),// middlegameBlunderRate
-      addJitter(0.18, 0.05, 0),// endgameBlunderRate
-      addJitter(0.24, 0.06, 0),// timePressureBlunderRate
-      addJitter(3200, 600, 1000), // averageThinkingTimeMs (nhanh)
-    ]);
-  }
-
-  // Cụm 1: Chiến lược Vững vàng (Thinking time cao ~12s, CPL thấp ~15-25, blunder rất thấp)
-  for (let i = 0; i < 30; i++) {
-    dataset.push([
-      addJitter(15, 4, 3),     // openingCpl (vững)
-      addJitter(22, 5, 8),     // middlegameCpl (vững)
-      addJitter(20, 5, 5),     // endgameCpl (vững)
-      addJitter(0.02, 0.01, 0),// openingBlunderRate
-      addJitter(0.04, 0.02, 0),// middlegameBlunderRate
-      addJitter(0.03, 0.01, 0),// endgameBlunderRate
-      addJitter(0.06, 0.03, 0),// timePressureBlunderRate
-      addJitter(11500, 1800, 5000), // averageThinkingTimeMs (kỹ lưỡng)
-    ]);
-  }
-
-  // Cụm 2: Bất ổn Áp lực Thời gian / Yếu tàn cuộc (Endgame CPL cao ~80, timePressureBlunderRate cực cao)
-  for (let i = 0; i < 30; i++) {
-    dataset.push([
-      addJitter(28, 7, 10),    // openingCpl
-      addJitter(42, 9, 15),    // middlegameCpl
-      addJitter(85, 15, 40),   // endgameCpl (đuối sức)
-      addJitter(0.03, 0.02, 0),// openingBlunderRate
-      addJitter(0.09, 0.03, 0),// middlegameBlunderRate
-      addJitter(0.26, 0.06, 0),// endgameBlunderRate (rất cao)
-      addJitter(0.32, 0.07, 0),// timePressureBlunderRate (áp lực nặng)
-      addJitter(6500, 1200, 2000), // averageThinkingTimeMs
-    ]);
-  }
-
-  // Cụm 3: Thận trọng Khai cuộc / Tranh chấp Trung cuộc (Opening CPL rất thấp ~12, Middlegame CPL cao ~65)
-  for (let i = 0; i < 30; i++) {
-    dataset.push([
-      addJitter(12, 3, 2),     // openingCpl (rất thuộc lý thuyết)
-      addJitter(68, 14, 30),   // middlegameCpl (bối rối ở trung cuộc)
-      addJitter(35, 8, 10),    // endgameCpl
-      addJitter(0.01, 0.01, 0),// openingBlunderRate
-      addJitter(0.19, 0.05, 0),// middlegameBlunderRate
-      addJitter(0.08, 0.03, 0),// endgameBlunderRate
-      addJitter(0.14, 0.04, 0),// timePressureBlunderRate
-      addJitter(8000, 1400, 3000), // averageThinkingTimeMs
-    ]);
+  for (let archetypeIdx = 0; archetypeIdx < ARCHETYPE_CENTERS.length; archetypeIdx++) {
+    const center = ARCHETYPE_CENTERS[archetypeIdx];
+    const jitter = ARCHETYPE_JITTERS[archetypeIdx];
+    const mins = ARCHETYPE_MINS[archetypeIdx];
+    for (let i = 0; i < 30; i++) {
+      dataset.push(center.map((val, fIdx) => addJitter(val, jitter[fIdx], mins[fIdx])));
+    }
   }
 
   return dataset;

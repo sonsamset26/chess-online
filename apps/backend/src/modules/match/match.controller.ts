@@ -1,4 +1,4 @@
-import { Request, Response, NextFunction } from 'express';
+import { Response, NextFunction } from 'express';
 import { MatchService } from './match.service';
 import { ApiResponse } from '../../utils/apiResponse';
 import { AuthenticatedRequest } from '../../middlewares/auth.middleware';
@@ -20,27 +20,6 @@ export class MatchController {
 
       const result = await MatchService.getUserHistory(userId, page, limit);
       return ApiResponse.success(res, result, 'Lấy lịch sử đấu cá nhân thành công');
-    } catch (error) {
-      next(error);
-    }
-  }
-
-  /**
-   * GET /api/v1/matches/user/:userIdOrUsername
-   * Lấy danh sách các trận đấu công khai của người dùng (hỗ trợ phân trang)
-   */
-  public static async getUserHistory(req: Request, res: Response, next: NextFunction) {
-    try {
-      const { userIdOrUsername } = req.params;
-      const page = parseInt(req.query.page as string) || 1;
-      const limit = parseInt(req.query.limit as string) || 20;
-
-      if (!userIdOrUsername) {
-        return ApiResponse.error(res, 'Vui lòng cung cấp ID hoặc username của người chơi', 400);
-      }
-
-      const result = await MatchService.getUserHistory(userIdOrUsername, page, limit);
-      return ApiResponse.success(res, result, 'Lấy lịch sử đấu thành công');
     } catch (error) {
       next(error);
     }
@@ -78,12 +57,23 @@ export class MatchController {
     try {
       const { id } = req.params;
       const analysisData = req.body;
+      const requestingUserId = req.user?.userId;
+      const requestingUserRole = req.user?.role;
 
-      if (!analysisData) {
+      if (!requestingUserId) {
+        return ApiResponse.error(res, 'Yêu cầu đăng nhập để lưu phân tích ván đấu', 401);
+      }
+
+      if (!analysisData || typeof analysisData !== 'object' || Array.isArray(analysisData)) {
         return ApiResponse.error(res, 'Dữ liệu phân tích không hợp lệ', 400);
       }
 
-      const match = await MatchService.saveMatchAnalysis(id, analysisData);
+      const match = await MatchService.saveMatchAnalysis(
+        id,
+        analysisData,
+        requestingUserId,
+        requestingUserRole
+      );
       if (!match) {
         return ApiResponse.error(res, 'Không tìm thấy ván đấu cần lưu phân tích', 404);
       }

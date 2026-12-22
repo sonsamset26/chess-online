@@ -3,6 +3,10 @@ import { AuthenticatedRequest } from '../../../middlewares/auth.middleware';
 import { PlayerProfileService } from './player-profile.service';
 import { ApiResponse } from '../../../utils/apiResponse';
 
+const RECOMPUTE_COOLDOWN_MS = 20_000;
+// shortcut: in-memory per-process cooldown Map; upgrade to Redis if scaling to multiple backend instances
+const recomputeCooldowns = new Map<string, number>();
+
 export class PlayerProfileController {
   /**
    * GET /api/v1/ml/profile/me
@@ -42,18 +46,37 @@ export class PlayerProfileController {
 
   /**
    * POST /api/v1/ml/profile/recompute
-   * Kích hoạt cập nhật lại hồ sơ theo yêu cầu
+   * Kích hoạt cập nhật lại hồ sơ theo yêu cầu (giới hạn cooldown 20 giây theo userId)
    */
   public static async recomputeProfile(req: AuthenticatedRequest, res: Response, next: NextFunction) {
-    try {
-      const userId = req.user?.userId;
-      if (!userId) {
-        return ApiResponse.error(res, 'Yêu cầu đăng nhập để thực hiện', 401);
-      }
+    const userId = req.user?.userId;
+    if (!userId) {
+      return ApiResponse.error(res, 'Yêu cầu đăng nhập để thực hiện', 401);
+    }
 
+    const now = Date.now();
+    for (const [key, expiresAt] of recomputeCooldowns.entries()) {
+      if (expiresAt <= now) {
+        recomputeCooldowns.delete(key);
+      }
+    }
+
+    const existingExpiry = recomputeCooldowns.get(userId);
+    if (existingExpiry && existingExpiry > now) {
+      const remainingSeconds = Math.ceil((existingExpiry - now) / 1000);
+      return ApiResponse.error(
+        res,
+        `Bạn thao tác quá nhanh. Vui lòng thử cập nhật lại hồ sơ sau ${remainingSeconds} giây.`,
+        429
+      );
+    }
+
+    recomputeCooldowns.set(userId, now + RECOMPUTE_COOLDOWN_MS);
+    try {
       const updated = await PlayerProfileService.aggregateAndSaveProfile(userId);
       return ApiResponse.success(res, updated, 'Cập nhật lại hồ sơ kỳ thủ thành công');
     } catch (error) {
+      recomputeCooldowns.delete(userId);
       next(error);
     }
   }

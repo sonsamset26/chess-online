@@ -8,7 +8,7 @@ import {
   TimeControlConfig,
   ELO_WINDOW_STEPS,
 } from './match.types';
-import { verifySocketToken } from './match.utils';
+import { verifySocketToken, validateTimeControl } from './match.utils';
 import { User } from '../user/user.model';
 
 export class MatchmakingManager {
@@ -54,10 +54,11 @@ export class MatchmakingManager {
           return socket.emit('queue_error', { message: 'Tài khoản không tồn tại trên hệ thống.' });
         }
 
-        const timeControl: TimeControlConfig = {
-          initialTimeMs: data?.timeControl?.initialTimeMs || 600000,
-          incrementMs: data?.timeControl?.incrementMs || 0,
-        };
+        const tcResult = validateTimeControl(data?.timeControl);
+        if (!tcResult.valid) {
+          return socket.emit('queue_error', { message: tcResult.message });
+        }
+        const timeControl: TimeControlConfig = tcResult.config;
 
         const entry: QueueEntry = {
           socketId: socket.id,

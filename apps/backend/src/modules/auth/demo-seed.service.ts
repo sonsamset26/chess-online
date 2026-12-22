@@ -1,8 +1,8 @@
 import bcrypt from 'bcryptjs';
 import { Chess } from 'chess.js';
 import { User, IUser } from '../user/user.model';
-import { Match, PlayerFeatureVector } from '../match/match.model';
-import { PuzzleModel } from '../puzzle/puzzle.model';
+import { Match, IMatch, PlayerFeatureVector } from '../match/match.model';
+import { PuzzleModel, IPuzzle } from '../puzzle/puzzle.model';
 import { INITIAL_PUZZLES } from '../puzzle/puzzle.service';
 import { PlayerProfile } from '../ml/profile/player-profile.model';
 import { MLModelService } from '../ml/model/ml-model.service';
@@ -175,38 +175,96 @@ function buildValidPgnAndFen(moves: string[]): { pgn: string; finalFen: string }
   return { pgn: chess.pgn(), finalFen: chess.fen() };
 }
 
-export async function ensureDemoAccountData(): Promise<IUser> {
-  // Ensure tactical puzzles exist so adaptive recommendations work on a fresh database
-  const puzzleCount = await PuzzleModel.countDocuments();
-  if (puzzleCount === 0) {
-    await PuzzleModel.insertMany(INITIAL_PUZZLES);
-  }
+let demoSeedInFlight: Promise<IUser> | null = null;
 
-  let demoUser = await User.findOne({ email: DEMO_EMAIL });
-  if (!demoUser) {
-    const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
-    demoUser = await User.create({
-      email: DEMO_EMAIL,
-      name: 'Demo Grandmaster',
-      username: 'Demo Grandmaster',
-      passwordHash,
-      avatarUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=demo-grandmaster',
-      eloRating: 1540,
-      wins: 8,
-      losses: 3,
-      draws: 1,
-      totalGames: 12,
-      role: 'USER',
+function isDuplicateKeyError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const mongoErr = err as { code?: number; writeErrors?: Array<{ code?: number }> };
+  if (mongoErr.code === 11000) return true;
+  return (
+    Array.isArray(mongoErr.writeErrors) &&
+    mongoErr.writeErrors.length > 0 &&
+    mongoErr.writeErrors.every((e) => e?.code === 11000)
+  );
+}
+
+export function ensureDemoAccountData(): Promise<IUser> {
+  if (!demoSeedInFlight) {
+    demoSeedInFlight = runEnsureDemoAccountData().finally(() => {
+      demoSeedInFlight = null;
     });
   }
+  return demoSeedInFlight;
+}
 
-  const demoUserId = demoUser._id.toString();
+async function runEnsureDemoAccountData(): Promise<IUser> {
+  // Ensure tactical puzzles exist so adaptive recommendations work on a fresh database
+  const puzzleCount = await PuzzleModel.countDocuments();
+  if (puzzleCount < INITIAL_PUZZLES.length) {
+    try {
+      await PuzzleModel.bulkWrite(
+        INITIAL_PUZZLES.map((puzzle) => ({
+          updateOne: {
+            filter: { puzzleId: puzzle.puzzleId },
+            update: {
+              $setOnInsert: {
+                ...puzzle,
+                difficulty: puzzle.difficulty as IPuzzle['difficulty'],
+                turn: puzzle.turn as IPuzzle['turn'],
+              },
+            },
+            upsert: true,
+          },
+        })),
+        { ordered: false }
+      );
+    } catch (err) {
+      if (!isDuplicateKeyError(err)) throw err;
+    }
+  }
+
+  const normalizedDemoEmail = DEMO_EMAIL.trim().toLowerCase();
+  let demoUser = await User.findOne({ email: normalizedDemoEmail });
+  if (!demoUser) {
+    const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
+    try {
+      demoUser = await User.findOneAndUpdate(
+        { email: normalizedDemoEmail },
+        {
+          $setOnInsert: {
+            email: normalizedDemoEmail,
+            name: 'Demo Grandmaster',
+            username: 'Demo Grandmaster',
+            passwordHash,
+            avatarUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=demo-grandmaster',
+            eloRating: 1540,
+            wins: 8,
+            losses: 3,
+            draws: 1,
+            totalGames: 12,
+            role: 'USER',
+          },
+        },
+        { upsert: true, new: true }
+      );
+    } catch (err) {
+      if (!isDuplicateKeyError(err)) throw err;
+      demoUser = await User.findOne({ email: normalizedDemoEmail });
+    }
+  }
+
+  if (!demoUser) {
+    throw new Error('Không thể khởi tạo tài khoản Demo');
+  }
+
+  const resolvedDemoUser: IUser = demoUser;
+  const demoUserId = resolvedDemoUser._id.toString();
   const existingMatches = await Match.countDocuments({
     $or: [{ whiteUserId: demoUserId }, { blackUserId: demoUserId }],
   });
 
   if (existingMatches === 0) {
-    const docs = SAMPLE_GAMES.map((g, idx) => {
+    const ops = SAMPLE_GAMES.map((g, idx) => {
       const { pgn, finalFen } = buildValidPgnAndFen(g.moves);
       const startedAt = new Date(Date.now() - g.daysAgo * 24 * 60 * 60 * 1000);
       const endedAt = new Date(startedAt.getTime() + 9 * 60 * 1000);
@@ -229,14 +287,14 @@ export async function ensureDemoAccountData(): Promise<IUser> {
         bestMoveSan: san,
       }));
 
-      return {
-        whitePlayer: g.demoIsWhite ? demoUser!._id : undefined,
-        blackPlayer: !g.demoIsWhite ? demoUser!._id : undefined,
+      const roomId = `demo_sample_${demoUserId}_${idx}`;
+      const matchDoc: Partial<IMatch> = {
+        roomId,
         whiteUserId: g.demoIsWhite ? demoUserId : `demo_opp_${idx}`,
         blackUserId: !g.demoIsWhite ? demoUserId : `demo_opp_${idx}`,
-        whiteUsername: g.demoIsWhite ? demoUser!.username : g.opponentName,
-        blackUsername: !g.demoIsWhite ? demoUser!.username : g.opponentName,
-        gameMode: 'PVP_RATED' as const,
+        whiteUsername: g.demoIsWhite ? resolvedDemoUser.username : g.opponentName,
+        blackUsername: !g.demoIsWhite ? resolvedDemoUser.username : g.opponentName,
+        gameMode: 'PVP_RATED',
         winnerColor: g.winnerColor,
         endReason: g.endReason,
         isRated: true,
@@ -250,9 +308,9 @@ export async function ensureDemoAccountData(): Promise<IUser> {
         movesCount: g.moves.length,
         timeControl: { initialSeconds: 600, incrementSeconds: 0 },
         analysis: {
-          status: 'ANALYZED' as const,
+          status: 'ANALYZED',
           featureVersion: 'feature-v1',
-          source: 'SERVER' as const,
+          source: 'SERVER',
           whiteAccuracy: g.whiteAccuracy,
           blackAccuracy: g.blackAccuracy,
           whiteAvgCpl: g.whiteAvgCpl,
@@ -265,9 +323,23 @@ export async function ensureDemoAccountData(): Promise<IUser> {
         startedAt,
         endedAt,
       };
+      if (g.demoIsWhite) {
+        matchDoc.whitePlayer = resolvedDemoUser._id;
+      } else {
+        matchDoc.blackPlayer = resolvedDemoUser._id;
+      }
+
+      return {
+        updateOne: {
+          filter: { roomId },
+          update: { $setOnInsert: matchDoc },
+          upsert: true,
+        },
+      };
     });
 
-    await Match.insertMany(docs);
+    // shortcut: demo match idempotency uses deterministic roomId + in-flight singleton lock; add sparse unique index on roomId if scaling multi-instance on empty DB
+    await Match.bulkWrite(ops, { ordered: false });
   }
 
   // Ensure a STABLE ML PlayerProfile exists for immediate 8-axis radar showcase
@@ -287,28 +359,38 @@ export async function ensureDemoAccountData(): Promise<IUser> {
     const prediction = await MLModelService.predictPlayerStyle(avgVector);
     const weakness = WeaknessAnalyzer.analyzeWeakness(avgVector);
 
-    await PlayerProfile.create({
-      userId: demoUserId,
-      user: demoUser._id,
-      username: demoUser.username,
-      gamesAnalyzed: SAMPLE_GAMES.length,
-      movesAnalyzed: SAMPLE_GAMES.reduce((acc, g) => acc + Math.ceil(g.moves.length / 2), 0),
-      featureVector: avgVector,
-      reliabilityStatus: 'STABLE',
-      profileWindow: {
-        games: SAMPLE_GAMES.length,
-        from: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000),
-        to: new Date(),
-      },
-      clusterId: prediction.clusterId,
-      clusterLabel: prediction.clusterLabel,
-      similarityScore: prediction.similarityScore,
-      weakestPhase: weakness.weakestPhase,
-      weaknessScore: weakness.weaknessScore,
-      modelVersion: 'kmeans-v1',
-      featureVersion: 'feature-v1',
-    });
+    try {
+      await PlayerProfile.findOneAndUpdate(
+        { userId: demoUserId },
+        {
+          $setOnInsert: {
+            userId: demoUserId,
+            user: resolvedDemoUser._id,
+            username: resolvedDemoUser.username,
+            gamesAnalyzed: SAMPLE_GAMES.length,
+            movesAnalyzed: SAMPLE_GAMES.reduce((acc, g) => acc + Math.ceil(g.moves.length / 2), 0),
+            featureVector: avgVector,
+            reliabilityStatus: 'STABLE',
+            profileWindow: {
+              games: SAMPLE_GAMES.length,
+              from: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000),
+              to: new Date(),
+            },
+            clusterId: prediction.clusterId,
+            clusterLabel: prediction.clusterLabel,
+            similarityScore: prediction.similarityScore,
+            weakestPhase: weakness.weakestPhase,
+            weaknessScore: weakness.weaknessScore,
+            modelVersion: 'kmeans-v1',
+            featureVersion: 'feature-v1',
+          },
+        },
+        { upsert: true, new: true }
+      );
+    } catch (err) {
+      if (!isDuplicateKeyError(err)) throw err;
+    }
   }
 
-  return demoUser;
+  return resolvedDemoUser;
 }

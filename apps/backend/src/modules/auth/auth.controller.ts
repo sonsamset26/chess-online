@@ -4,14 +4,15 @@ import { ApiResponse } from '../../utils/apiResponse';
 import { AuthenticatedRequest } from '../../middlewares/auth.middleware';
 import { User } from '../user/user.model';
 
-const IS_PROD = process.env.NODE_ENV === 'production';
-
-const COOKIE_OPTIONS = {
-  httpOnly: true, // Chống XSS (JavaScript browser không thể đọc document.cookie)
-  secure: IS_PROD, // Bắt buộc HTTPS khi deploy production
-  sameSite: (IS_PROD ? 'none' : 'lax') as 'none' | 'lax', // Cho phép gửi refresh cookie cross-site (Vercel -> Render) trên HTTPS
-  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 ngày
-};
+function getCookieOptions() {
+  const isProd = process.env.NODE_ENV === 'production';
+  return {
+    httpOnly: true, // Chống XSS (JavaScript browser không thể đọc document.cookie)
+    secure: isProd, // Bắt buộc HTTPS khi deploy production
+    sameSite: (isProd ? 'none' : 'lax') as 'none' | 'lax', // Cho phép gửi refresh cookie cross-site (Vercel -> Render) trên HTTPS
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 ngày
+  };
+}
 
 export class AuthController {
   // 1. Đăng ký tài khoản
@@ -27,7 +28,7 @@ export class AuthController {
       const result = await AuthService.register({ email, name: displayName, password });
       
       // Lưu refreshToken vào httpOnly Cookie an toàn
-      res.cookie('refreshToken', result.refreshToken, COOKIE_OPTIONS);
+      res.cookie('refreshToken', result.refreshToken, getCookieOptions());
 
       return ApiResponse.success(
         res,
@@ -57,7 +58,7 @@ export class AuthController {
       const result = await AuthService.login({ email: userEmail, password });
       
       // Lưu refreshToken vào httpOnly Cookie an toàn
-      res.cookie('refreshToken', result.refreshToken, COOKIE_OPTIONS);
+      res.cookie('refreshToken', result.refreshToken, getCookieOptions());
 
       return ApiResponse.success(
         res,
@@ -78,7 +79,7 @@ export class AuthController {
   public static async demoLogin(_req: Request, res: Response, next: NextFunction) {
     try {
       const result = await AuthService.demoLogin();
-      res.cookie('refreshToken', result.refreshToken, COOKIE_OPTIONS);
+      res.cookie('refreshToken', result.refreshToken, getCookieOptions());
 
       return ApiResponse.success(
         res,
@@ -106,7 +107,7 @@ export class AuthController {
       const result = await AuthService.googleLogin(idToken);
       
       // Lưu refreshToken vào httpOnly Cookie an toàn
-      res.cookie('refreshToken', result.refreshToken, COOKIE_OPTIONS);
+      res.cookie('refreshToken', result.refreshToken, getCookieOptions());
 
       return ApiResponse.success(
         res,
@@ -135,7 +136,7 @@ export class AuthController {
       const result = await AuthService.refreshAccessToken(token);
 
       // Cập nhật refreshToken mới vào Cookie (Token Rotation)
-      res.cookie('refreshToken', result.refreshToken, COOKIE_OPTIONS);
+      res.cookie('refreshToken', result.refreshToken, getCookieOptions());
 
       return ApiResponse.success(
         res,
@@ -155,11 +156,8 @@ export class AuthController {
   // 5. Đăng xuất (Xóa Cookie)
   public static async logout(_req: Request, res: Response, next: NextFunction) {
     try {
-      res.clearCookie('refreshToken', {
-        httpOnly: true,
-        secure: IS_PROD,
-        sameSite: IS_PROD ? 'none' : 'lax',
-      });
+      const { httpOnly, secure, sameSite } = getCookieOptions();
+      res.clearCookie('refreshToken', { httpOnly, secure, sameSite });
 
       return ApiResponse.success(res, null, 'Đăng xuất thành công', 200);
     } catch (error) {

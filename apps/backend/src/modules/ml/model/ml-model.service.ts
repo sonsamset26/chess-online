@@ -1,57 +1,82 @@
 import { MLModel, IMLModel } from './ml-model.model';
 import { StandardScaler } from './standard-scaler';
-import { KMeans, KMeansResult } from './kmeans';
+import { KMeans, KMeansResult, matchCentroidsToArchetypes } from './kmeans';
 import {
+  ARCHETYPE_CENTERS,
   generateBootstrapProfiles,
   CLUSTER_STYLE_NAMES,
   vectorToArray,
 } from './synthetic-dataset';
 import { PlayerFeatureVector } from '../../match/match.model';
 
+type ActiveMLModel = {
+  kmeans: KMeans;
+  scaler: StandardScaler;
+  meta: IMLModel;
+};
+
 export class MLModelService {
-  private static cachedModel: {
-    kmeans: KMeans;
-    scaler: StandardScaler;
-    meta: IMLModel;
-  } | null = null;
+  private static cachedModel: ActiveMLModel | null = null;
+  private static loadingPromise: Promise<ActiveMLModel> | null = null;
+
+  /**
+   * Đọc nhãn cụm từ meta.clusterLabels (hỗ trợ cả Mongoose Map lẫn plain object)
+   */
+  public static resolveClusterLabel(
+    clusterLabels: Map<string, string> | Record<string, string> | undefined,
+    clusterId: number
+  ): string {
+    const key = clusterId.toString();
+    const mappedLabel =
+      clusterLabels instanceof Map
+        ? clusterLabels.get(key)
+        : clusterLabels?.[key];
+    return mappedLabel || CLUSTER_STYLE_NAMES[clusterId] || `Phong cách ${clusterId + 1}`;
+  }
 
   /**
    * Lấy mô hình đang hoạt động (Active Model).
-   * Nếu trong CSDL chưa có, tự động huấn luyện mô hình cơ sở từ tập dữ liệu Bootstrap.
+   * Dùng loadingPromise để chống race condition khi nhiều request cold-start cùng lúc.
    */
-  public static async getActiveModel(): Promise<{
-    kmeans: KMeans;
-    scaler: StandardScaler;
-    meta: IMLModel;
-  }> {
+  public static async getActiveModel(): Promise<ActiveMLModel> {
     if (this.cachedModel) {
       return this.cachedModel;
     }
 
-    let activeDoc: IMLModel | null = (await MLModel.findOne({ isCurrentActive: true }).sort({ createdAt: -1 })) as unknown as IMLModel | null;
-
-    if (!activeDoc) {
-      console.log('🤖 [MLModelService] Chưa tìm thấy mô hình trong CSDL, bắt đầu khởi tạo mô hình Bootstrap...');
-      activeDoc = await this.trainBootstrapModel();
+    if (this.loadingPromise) {
+      return this.loadingPromise;
     }
 
-    if (!activeDoc) {
-      throw new Error('Không thể nạp hoặc khởi tạo mô hình ML');
-    }
+    this.loadingPromise = (async (): Promise<ActiveMLModel> => {
+      let activeDoc: IMLModel | null = (await MLModel.findOne({ isCurrentActive: true }).sort({ createdAt: -1 })) as unknown as IMLModel | null;
 
-    const scaler = new StandardScaler(activeDoc.scaler);
-    const kmeans = new KMeans(activeDoc.k);
-    kmeans.centroids = activeDoc.centroids;
-    kmeans.inertia = activeDoc.inertia;
+      if (!activeDoc) {
+        console.log('🤖 [MLModelService] Chưa tìm thấy mô hình trong CSDL, bắt đầu khởi tạo mô hình Bootstrap...');
+        activeDoc = await this.trainBootstrapModel();
+      }
 
-    const loadedModel = {
-      kmeans,
-      scaler,
-      meta: activeDoc,
-    };
+      if (!activeDoc) {
+        throw new Error('Không thể nạp hoặc khởi tạo mô hình ML');
+      }
 
-    this.cachedModel = loadedModel;
-    return loadedModel;
+      const scaler = new StandardScaler(activeDoc.scaler);
+      const kmeans = new KMeans(activeDoc.k);
+      kmeans.centroids = activeDoc.centroids;
+      kmeans.inertia = activeDoc.inertia;
+
+      const loadedModel: ActiveMLModel = {
+        kmeans,
+        scaler,
+        meta: activeDoc,
+      };
+
+      this.cachedModel = loadedModel;
+      return loadedModel;
+    })().finally(() => {
+      this.loadingPromise = null;
+    });
+
+    return this.loadingPromise;
   }
 
   /**
@@ -62,19 +87,24 @@ export class MLModelService {
     const scaler = new StandardScaler();
     const scaledData = scaler.fitTransform(rawData);
 
-    const k = 4;
+    const k = ARCHETYPE_CENTERS.length;
     const kmeans = new KMeans(k);
     kmeans.fit(scaledData);
 
     const labels = scaledData.map((row) => kmeans.predict(row).clusterId);
     const silhouette = KMeans.computeSilhouetteScore(scaledData, labels, k);
 
+    // Ánh xạ hậu nghiệm 1-1 centroid đã học -> archetype chuẩn trong không gian đã chuẩn hóa
+    const scaledArchetypes = ARCHETYPE_CENTERS.map((center) => scaler.transformSingle(center));
+    const archetypeMapping = matchCentroidsToArchetypes(kmeans.centroids, scaledArchetypes);
+
     // Vô hiệu hóa các model active cũ
     await MLModel.updateMany({ isCurrentActive: true }, { $set: { isCurrentActive: false } });
 
     const clusterLabelsMap: Record<string, string> = {};
     for (let c = 0; c < k; c++) {
-      clusterLabelsMap[c.toString()] = CLUSTER_STYLE_NAMES[c] || `Phong cách nhóm ${c + 1}`;
+      const archetypeIdx = archetypeMapping[c];
+      clusterLabelsMap[c.toString()] = CLUSTER_STYLE_NAMES[archetypeIdx] || `Phong cách nhóm ${c + 1}`;
     }
 
     const newModel = await MLModel.create({
@@ -104,7 +134,7 @@ export class MLModelService {
     const scaledVector = active.scaler.transformSingle(rawArray);
     const prediction = active.kmeans.predict(scaledVector);
 
-    const clusterLabel = CLUSTER_STYLE_NAMES[prediction.clusterId] || `Phong cách ${prediction.clusterId + 1}`;
+    const clusterLabel = this.resolveClusterLabel(active.meta.clusterLabels, prediction.clusterId);
 
     return {
       ...prediction,

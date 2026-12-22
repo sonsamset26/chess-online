@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt, { Secret, SignOptions } from 'jsonwebtoken';
 import { OAuth2Client } from 'google-auth-library';
@@ -31,7 +32,14 @@ export class AuthService {
     name: string;
     password: string;
   }): Promise<AuthTokens> {
-    const existingUser = await User.findOne({ email: data.email });
+    const email = data.email.trim().toLowerCase();
+    const name = data.name.trim();
+
+    if (data.password.length < 6) {
+      throw { statusCode: 400, message: 'Mật khẩu phải có ít nhất 6 ký tự' };
+    }
+
+    const existingUser = await User.findOne({ email });
 
     if (existingUser) {
       throw { statusCode: 400, message: 'Email này đã được đăng ký tài khoản' };
@@ -41,9 +49,9 @@ export class AuthService {
     const passwordHash = await bcrypt.hash(data.password, salt);
 
     const user = await User.create({
-      email: data.email,
-      name: data.name,
-      username: data.name,
+      email,
+      name,
+      username: name,
       passwordHash,
     });
 
@@ -68,7 +76,8 @@ export class AuthService {
     email: string;
     password: string;
   }): Promise<AuthTokens> {
-    const user = await User.findOne({ email: data.email });
+    const email = data.email.trim().toLowerCase();
+    const user = await User.findOne({ email });
 
     if (!user) {
       throw { statusCode: 401, message: 'Email hoặc mật khẩu không chính xác' };
@@ -117,11 +126,29 @@ export class AuthService {
   // 3. Đăng nhập bằng Google (Google OAuth 2.0)
   public static async googleLogin(idToken: string): Promise<AuthTokens> {
     try {
+      const googleClientId = process.env.GOOGLE_CLIENT_ID;
+      if (!googleClientId) {
+        throw { statusCode: 500, message: 'Lỗi cấu hình server: GOOGLE_CLIENT_ID chưa được thiết lập.' };
+      }
+
       let email = '';
       let name = '';
       let picture = '';
 
       if (idToken.startsWith('ya29.') || idToken.split('.').length !== 3) {
+        // Xác minh audience/azp qua tokeninfo để tránh dùng access token cấp cho ứng dụng khác
+        const tokenInfoRes = await fetch(
+          `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(idToken)}`
+        );
+        if (!tokenInfoRes.ok) {
+          throw { statusCode: 400, message: 'Xác thực Google Access Token thất bại' };
+        }
+        const tokenInfo: any = await tokenInfoRes.json();
+        const tokenAudience = tokenInfo.aud || tokenInfo.azp;
+        if (tokenAudience !== googleClientId) {
+          throw { statusCode: 400, message: 'Google Access Token không thuộc ứng dụng này' };
+        }
+
         const googleRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
           headers: { Authorization: `Bearer ${idToken}` },
         });
@@ -131,23 +158,24 @@ export class AuthService {
         }
 
         const payload: any = await googleRes.json();
-        email = payload.email;
-        name = payload.name || payload.given_name || email.split('@')[0];
-        picture = payload.picture || '';
-      } else if (process.env.GOOGLE_CLIENT_ID) {
-        const ticket = await this.googleClient.verifyIdToken({
-          idToken,
-          audience: process.env.GOOGLE_CLIENT_ID,
-        });
-        const payload = ticket.getPayload();
-        if (!payload || !payload.email || payload.email_verified === false) {
-          throw { statusCode: 400, message: 'Xác thực Token Google thất bại hoặc email chưa được xác minh' };
+        if (!payload?.email || payload.email_verified !== true) {
+          throw { statusCode: 400, message: 'Email Google chưa được xác minh' };
         }
-        email = payload.email;
-        name = payload.name || payload.given_name || email.split('@')[0];
+        email = String(payload.email).trim().toLowerCase();
+        name = (payload.name || payload.given_name || email.split('@')[0]).trim();
         picture = payload.picture || '';
       } else {
-        throw { statusCode: 500, message: 'Lỗi cấu hình server: GOOGLE_CLIENT_ID chưa được thiết lập.' };
+        const ticket = await this.googleClient.verifyIdToken({
+          idToken,
+          audience: googleClientId,
+        });
+        const payload = ticket.getPayload();
+        if (!payload || !payload.email || payload.email_verified !== true) {
+          throw { statusCode: 400, message: 'Xác thực Token Google thất bại hoặc email chưa được xác minh' };
+        }
+        email = payload.email.trim().toLowerCase();
+        name = (payload.name || payload.given_name || email.split('@')[0]).trim();
+        picture = payload.picture || '';
       }
 
       if (!email) {
@@ -157,7 +185,7 @@ export class AuthService {
       let user = await User.findOne({ email });
 
       if (!user) {
-        const randomPassword = Math.random().toString(36).slice(-10);
+        const randomPassword = crypto.randomBytes(24).toString('hex');
         const salt = await bcrypt.genSalt(10);
         const passwordHash = await bcrypt.hash(randomPassword, salt);
 
@@ -189,7 +217,10 @@ export class AuthService {
       };
     } catch (err: any) {
       console.error('❌ Google Login Error:', err);
-      throw { statusCode: 400, message: err.message || 'Xác thực Google OAuth thất bại' };
+      throw {
+        statusCode: err?.statusCode || 400,
+        message: err?.message || 'Xác thực Google OAuth thất bại',
+      };
     }
   }
 

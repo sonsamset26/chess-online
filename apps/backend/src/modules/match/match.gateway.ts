@@ -17,7 +17,7 @@ import {
 import { MatchmakingManager } from './matchmaking.manager';
 import { FriendRoomManager } from './friend-room.manager';
 import { TournamentMatchManager } from './tournament-match.manager';
-import { verifySocketToken } from './match.utils';
+import { verifySocketToken, applyMoveClock, resolveReconnectSeat } from './match.utils';
 
 // Re-export toàn bộ types và utils để các module khác import thuận tiện
 export * from './match.types';
@@ -32,6 +32,7 @@ export class MatchGateway {
   private activeRooms: Map<string, GameState> = new Map();
   private socketToRoom: Map<string, string> = new Map(); // SocketId -> RoomId
   private userSockets: Map<string, Socket> = new Map();  // UserId -> Socket
+  private cleanupTimers: Set<NodeJS.Timeout> = new Set();
   private matchmakerTimer?: NodeJS.Timeout;
 
   private matchmakingManager: MatchmakingManager;
@@ -162,7 +163,7 @@ export class MatchGateway {
       // 5.2. CHẤP NHẬN HÒA (ACCEPT DRAW)
       socket.on('accept_draw', async (data: { roomId: string }) => {
         const room = this.activeRooms.get(data?.roomId);
-        if (!room || room.status === 'FINISHED') return;
+        if (!room || room.status === 'FINISHED' || room.isFinalized) return;
         const isWhite = room.players.white.socketId === socket.id;
         const isBlack = room.players.black.socketId === socket.id;
         if (!isWhite && !isBlack) return;
@@ -175,7 +176,8 @@ export class MatchGateway {
         }
 
         const winnerColor: 'w' | 'b' | 'draw' = room.isArmageddon ? 'b' : 'draw';
-        const { eloResult, savedMatchId } = await this.finalizeMatchEnding(room, room.roomId, winnerColor, 'DRAW');
+        const { eloResult, savedMatchId, alreadyFinalized } = await this.finalizeMatchEnding(room, room.roomId, winnerColor, 'DRAW');
+        if (alreadyFinalized) return;
 
         this.io.to(room.roomId).emit('game_draw', {
           roomId: room.roomId,
@@ -249,23 +251,21 @@ export class MatchGateway {
           return socket.emit('move_error', { message: 'Nước đi không hợp lệ theo luật cờ vua' });
         }
 
-        // 6.5. Tính toán thời gian thực tế đã suy nghĩ (Event-Driven Clock Engine)
-        // C-01 Fix: Chỉ trừ giờ SAU KHI nước đi đã được xác nhận hợp lệ
+        // 6.5. Tính toán thời gian thực tế đã suy nghĩ chuẩn FIDE: trừ elapsed & kiểm tra hết giờ TRƯỚC khi cộng increment
         const serverNow = Date.now();
         const elapsed = Math.max(0, serverNow - room.clock.turnStartedAt);
+        const currentClockMs = playerColor === 'w' ? room.clock.whiteTimeMs : room.clock.blackTimeMs;
+        const clockUpdate = applyMoveClock(currentClockMs, elapsed, room.clock.incrementMs);
 
         if (playerColor === 'w') {
-          room.clock.whiteTimeMs = Math.max(0, room.clock.whiteTimeMs - elapsed + room.clock.incrementMs);
-          if (room.clock.whiteTimeMs <= 0) {
-            room.game.undo(); // Hoàn tác nước đi nếu đã hết giờ trước khi kịp đi
-            return this.handleTimeout(room.roomId, 'w');
-          }
+          room.clock.whiteTimeMs = clockUpdate.nextTimeMs;
         } else {
-          room.clock.blackTimeMs = Math.max(0, room.clock.blackTimeMs - elapsed + room.clock.incrementMs);
-          if (room.clock.blackTimeMs <= 0) {
-            room.game.undo(); // Hoàn tác nước đi nếu đã hết giờ trước khi kịp đi
-            return this.handleTimeout(room.roomId, 'b');
-          }
+          room.clock.blackTimeMs = clockUpdate.nextTimeMs;
+        }
+
+        if (clockUpdate.timedOut) {
+          room.game.undo(); // Hoàn tác nước đi nếu đã hết giờ trước khi kịp đi
+          return this.handleTimeout(room.roomId, playerColor);
         }
 
         // Ghi nhận dữ liệu viễn trắc nước đi chính xác do Máy chủ kiểm soát (Phase 0 Data Foundation)
@@ -320,6 +320,7 @@ export class MatchGateway {
             }
 
             const res = await this.finalizeMatchEnding(room, data.roomId, finColor, finReason);
+            if (res.alreadyFinalized) return;
             eloResult = res.eloResult;
             savedMatchId = res.savedMatchId;
             winnerColor = finColor === 'draw' ? null : finColor;
@@ -398,29 +399,25 @@ export class MatchGateway {
           return socket.emit('reconnect_error', { message: 'Ván đấu không tồn tại hoặc đã kết thúc.' });
         }
 
-        // S-03: Xác thực danh tính người dùng qua JWT hoặc session
+        // S-03: Bắt buộc xác thực JWT cho phòng xếp hạng/giải đấu/tài khoản đăng nhập; chỉ cho phép guest_* ở phòng bạn bè unrated
         const verifiedUserId = data.token
           ? verifySocketToken(data.token)
-          : ((socket as any).authenticatedUserId as string | null);
+          : ((socket as any).authenticatedUserId as string | null) || null;
 
-        const effectiveUserId = verifiedUserId || data.userId;
-        if (!effectiveUserId) {
-          return socket.emit('reconnect_error', { message: 'Xác thực thất bại. Vui lòng đăng nhập lại.' });
+        if (verifiedUserId) {
+          (socket as any).authenticatedUserId = verifiedUserId;
         }
 
-        const isWhite =
-          room.players.white.userId === effectiveUserId ||
-          room.players.white.username === effectiveUserId ||
-          (Boolean(data.userId) && (room.players.white.userId === data.userId || room.players.white.username === data.userId));
-
-        const isBlack =
-          room.players.black.userId === effectiveUserId ||
-          room.players.black.username === effectiveUserId ||
-          (Boolean(data.userId) && (room.players.black.userId === data.userId || room.players.black.username === data.userId));
-
-        if (!isWhite && !isBlack) {
-          return socket.emit('reconnect_error', { message: 'Bạn không thuộc ván đấu này.' });
+        const seat = resolveReconnectSeat(room, verifiedUserId, data.userId);
+        if (!seat) {
+          return socket.emit('reconnect_error', {
+            message: verifiedUserId
+              ? 'Bạn không thuộc ván đấu này.'
+              : 'Xác thực thất bại. Vui lòng đăng nhập lại để khôi phục ván đấu.',
+          });
         }
+
+        const isWhite = seat === 'w';
 
         const player = isWhite ? room.players.white : room.players.black;
         const opponent = isWhite ? room.players.black : room.players.white;
@@ -562,13 +559,7 @@ export class MatchGateway {
   // Xử lý khi một người chơi bị hết giờ (Flag Fall / Timeout)
   private async handleTimeout(roomId: string, timedOutColor: 'w' | 'b') {
     const room = this.activeRooms.get(roomId);
-    if (!room || room.status === 'FINISHED') return;
-
-    room.status = 'FINISHED';
-    if (room.timeoutTimer) clearTimeout(room.timeoutTimer);
-    if (room.disconnectTimers?.white) clearTimeout(room.disconnectTimers.white);
-    if (room.disconnectTimers?.black) clearTimeout(room.disconnectTimers.black);
-    if (room.reconnectTimer) clearTimeout(room.reconnectTimer);
+    if (!room || room.status === 'FINISHED' || room.isFinalized) return;
 
     const opponentColor: 'w' | 'b' = timedOutColor === 'w' ? 'b' : 'w';
     const opponentPlayer = opponentColor === 'w' ? room.players.white : room.players.black;
@@ -593,7 +584,8 @@ export class MatchGateway {
       ? `Người chơi ${timedOutPlayer.username} đã hết thời gian thi đấu, nhưng đối phương không đủ quân để chiếu hết. Tỷ số hòa.`
       : `Người chơi ${timedOutPlayer.username} đã hết thời gian thi đấu. Bạn thắng!`;
 
-    const { eloResult, savedMatchId } = await this.finalizeMatchEnding(room, roomId, finalWinnerColor, endReason);
+    const { eloResult, savedMatchId, alreadyFinalized } = await this.finalizeMatchEnding(room, roomId, finalWinnerColor, endReason);
+    if (alreadyFinalized) return;
 
     const timeoutPayload = {
       roomId,
@@ -609,9 +601,7 @@ export class MatchGateway {
       isArmageddon: Boolean(room.isArmageddon),
     };
 
-    this.io.to(roomId).emit('opponent_resigned', timeoutPayload);
-    if (room.players.white.socketId) this.io.to(room.players.white.socketId).emit('opponent_resigned', timeoutPayload);
-    if (room.players.black.socketId) this.io.to(room.players.black.socketId).emit('opponent_resigned', timeoutPayload);
+    this.emitOnceToRoomAndPlayers(room, roomId, 'opponent_resigned', timeoutPayload);
   }
 
   // Dọn dẹp tài nguyên phòng thi đấu an toàn (Safe Conditional Cleanup & Memory Deallocation)
@@ -635,7 +625,8 @@ export class MatchGateway {
     }
 
     // 2. Chờ 5 giây trước khi giải phóng socket room và activeRooms để đảm bảo các thông báo kết thúc ván đến được cả hai kỳ thủ
-    setTimeout(() => {
+    const cleanupTimer = setTimeout(() => {
+      this.cleanupTimers.delete(cleanupTimer);
       try {
         const sockW = this.io.sockets.sockets.get(room.players.white.socketId);
         const sockB = this.io.sockets.sockets.get(room.players.black.socketId);
@@ -661,6 +652,7 @@ export class MatchGateway {
         console.error('Lỗi khi dọn dẹp phòng:', err);
       }
     }, 5000);
+    this.cleanupTimers.add(cleanupTimer);
   }
 
   // Cập nhật điểm Elo vào MongoDB Atlas
@@ -705,7 +697,7 @@ export class MatchGateway {
     resignedColor?: 'w' | 'b'
   ) {
     const room = this.activeRooms.get(roomId);
-    if (!room || room.status === 'FINISHED') return;
+    if (!room || room.status === 'FINISHED' || room.isFinalized) return;
 
     let isWhiteResigned: boolean;
     if (resignedColor) {
@@ -727,7 +719,8 @@ export class MatchGateway {
 
     console.log(`🏳️ [Resignation] Phòng ${roomId} (${room.isRated ? 'Rated' : 'Unrated Friend'}): ${loserPlayer.username} (${reason === 'DISCONNECT' ? 'Thoát/F5 Web' : 'Đầu hàng'}). Thắng: ${winnerPlayer.username}`);
 
-    const { eloResult, savedMatchId } = await this.finalizeMatchEnding(room, roomId, winnerColor, endReason);
+    const { eloResult, savedMatchId, alreadyFinalized } = await this.finalizeMatchEnding(room, roomId, winnerColor, endReason);
+    if (alreadyFinalized) return;
 
     const resPayload = {
       roomId,
@@ -744,9 +737,19 @@ export class MatchGateway {
       isArmageddon: Boolean(room.isArmageddon),
     };
 
-    this.io.to(roomId).emit('opponent_resigned', resPayload);
-    if (room.players.white.socketId) this.io.to(room.players.white.socketId).emit('opponent_resigned', resPayload);
-    if (room.players.black.socketId) this.io.to(room.players.black.socketId).emit('opponent_resigned', resPayload);
+    this.emitOnceToRoomAndPlayers(room, roomId, 'opponent_resigned', resPayload);
+  }
+
+  // Emit sự kiện tới phòng, chỉ bổ sung tới socket cá nhân nếu socket đó chưa nằm trong roomId (tránh phát trùng 2 lần)
+  private emitOnceToRoomAndPlayers(room: GameState, roomId: string, event: string, payload: unknown) {
+    this.io.to(roomId).emit(event, payload);
+    for (const sid of [room.players.white.socketId, room.players.black.socketId]) {
+      if (!sid) continue;
+      const sock = this.io.sockets.sockets.get(sid);
+      if (sock && !sock.rooms.has(roomId)) {
+        sock.emit(event, payload);
+      }
+    }
   }
 
   // Ghi nhận và lưu trữ ván đấu hoàn chỉnh vào MongoDB Atlas
@@ -795,22 +798,38 @@ export class MatchGateway {
     }
   }
 
-  // Helper hợp nhất vòng đời kết thúc ván cờ (Tối ưu hóa Code Architecture)
+  // Helper hợp nhất vòng đời kết thúc ván cờ (Atomic guard trước mọi lệnh await để chống cộng Elo / lưu trận trùng lặp)
   private async finalizeMatchEnding(
     room: GameState,
     roomId: string,
     winnerColor: 'w' | 'b' | 'draw',
     endReason: 'CHECKMATE' | 'TIMEOUT' | 'RESIGNED' | 'ABANDONED' | 'DRAW'
-  ): Promise<{ eloResult: EloCalculationResult | null; savedMatchId?: string }> {
+  ): Promise<{ eloResult: EloCalculationResult | null; savedMatchId?: string; alreadyFinalized?: boolean }> {
+    if (room.isFinalized) {
+      return { eloResult: null, savedMatchId: undefined, alreadyFinalized: true };
+    }
+    room.isFinalized = true;
     room.status = 'FINISHED';
     room.winnerColor = winnerColor;
     room.endReason = endReason;
     room.drawOfferedBy = null;
 
-    if (room.timeoutTimer) clearTimeout(room.timeoutTimer);
-    if (room.disconnectTimers?.white) clearTimeout(room.disconnectTimers.white);
-    if (room.disconnectTimers?.black) clearTimeout(room.disconnectTimers.black);
-    if (room.reconnectTimer) clearTimeout(room.reconnectTimer);
+    if (room.timeoutTimer) {
+      clearTimeout(room.timeoutTimer);
+      room.timeoutTimer = undefined;
+    }
+    if (room.disconnectTimers?.white) {
+      clearTimeout(room.disconnectTimers.white);
+      room.disconnectTimers.white = undefined;
+    }
+    if (room.disconnectTimers?.black) {
+      clearTimeout(room.disconnectTimers.black);
+      room.disconnectTimers.black = undefined;
+    }
+    if (room.reconnectTimer) {
+      clearTimeout(room.reconnectTimer);
+      room.reconnectTimer = undefined;
+    }
 
     let eloResult: EloCalculationResult | null = null;
     if (room.isRated) {
@@ -854,7 +873,14 @@ export class MatchGateway {
       if (room.timeoutTimer) clearTimeout(room.timeoutTimer);
       if (room.disconnectTimers?.white) clearTimeout(room.disconnectTimers.white);
       if (room.disconnectTimers?.black) clearTimeout(room.disconnectTimers.black);
+      if (room.reconnectTimer) clearTimeout(room.reconnectTimer);
     }
+    for (const timer of this.cleanupTimers) {
+      clearTimeout(timer);
+    }
+    this.cleanupTimers.clear();
     this.activeRooms.clear();
+    this.socketToRoom.clear();
+    this.userSockets.clear();
   }
 }

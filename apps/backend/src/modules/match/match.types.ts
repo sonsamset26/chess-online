@@ -35,6 +35,7 @@ export interface GameState {
   gameStartedAt: number;
   version: number;
   status: 'READY' | 'PLAYING' | 'RECONNECTING' | 'FINISHED';
+  isFinalized?: boolean;
   isRated: boolean;
   game: Chess;
   players: {

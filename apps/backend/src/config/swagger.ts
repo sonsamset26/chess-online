@@ -9,7 +9,7 @@ OpenAPI documentation for the **Chess Online** real-time chess and ML player-pro
 
 #### Authentication model (Dual-Token JWT)
 - **AccessToken:** 2-hour JWT sent via \`Authorization: Bearer <token>\`.
-- **RefreshToken:** 7-day JWT stored in an \`httpOnly\`, \`SameSite=Lax\` cookie (\`Secure=true\` in production), rotated via \`POST /api/v1/auth/refresh\`.
+- **RefreshToken:** 7-day JWT stored in an \`httpOnly\` cookie (\`SameSite=None; Secure=true\` in production behind \`trust proxy\`; \`SameSite=Lax\` in development), rotated via \`POST /api/v1/auth/refresh\`.
 
 #### Real-time gameplay
 Live matches, Elo matchmaking, private friend rooms, and knockout tournaments run over Socket.IO on the same HTTP server. See \`livrables/ARCHITECTURE.md\` for the full WebSocket event contract.

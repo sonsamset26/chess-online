@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { StandardScaler } from '../modules/ml/model/standard-scaler';
-import { KMeans } from '../modules/ml/model/kmeans';
+import { KMeans, matchCentroidsToArchetypes } from '../modules/ml/model/kmeans';
+import {
+  ARCHETYPE_CENTERS,
+  CLUSTER_STYLE_NAMES,
+  generateBootstrapProfiles,
+} from '../modules/ml/model/synthetic-dataset';
 import { WeaknessAnalyzer } from '../modules/ml/profile/weakness-analyzer';
 
 test('StandardScaler normalizes features to zero mean and handles constant columns', () => {
@@ -79,4 +84,38 @@ test('WeaknessAnalyzer handles unanalyzed zero vector gracefully', () => {
   assert.equal(result.phaseScores.opening, 65);
   assert.equal(result.phaseScores.middlegame, 60);
   assert.equal(result.phaseScores.endgame, 55);
+});
+
+test('matchCentroidsToArchetypes consistently maps all 4 archetypes to semantic labels across fits', () => {
+  const expectedLabels = [
+    CLUSTER_STYLE_NAMES[0],
+    CLUSTER_STYLE_NAMES[1],
+    CLUSTER_STYLE_NAMES[2],
+    CLUSTER_STYLE_NAMES[3],
+  ];
+
+  for (let run = 0; run < 15; run++) {
+    const rawData = generateBootstrapProfiles();
+    const scaler = new StandardScaler();
+    const scaledData = scaler.fitTransform(rawData);
+
+    const kmeans = new KMeans(ARCHETYPE_CENTERS.length, 100);
+    kmeans.fit(scaledData);
+
+    const scaledArchetypes = ARCHETYPE_CENTERS.map((center) => scaler.transformSingle(center));
+    const mapping = matchCentroidsToArchetypes(kmeans.centroids, scaledArchetypes);
+
+    // Ánh xạ phải là song ánh 1-1 trên {0, 1, 2, 3}
+    assert.deepEqual([...mapping].sort((a, b) => a - b), [0, 1, 2, 3]);
+
+    for (let archetypeIdx = 0; archetypeIdx < ARCHETYPE_CENTERS.length; archetypeIdx++) {
+      const pred = kmeans.predict(scaledArchetypes[archetypeIdx]);
+      const predictedLabel = CLUSTER_STYLE_NAMES[mapping[pred.clusterId]];
+      assert.equal(
+        predictedLabel,
+        expectedLabels[archetypeIdx],
+        `Run ${run}: archetype ${archetypeIdx} mapped to "${predictedLabel}" instead of "${expectedLabels[archetypeIdx]}"`
+      );
+    }
+  }
 });
