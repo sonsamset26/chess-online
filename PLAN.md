@@ -16,11 +16,13 @@
 - [x] Thêm endpoint `POST /api/v1/auth/demo` + nút đăng nhập Demo 1 chạm, sửa `seed.ts`, thêm link mời `?room=XXXXXX` và Copy FEN/PGN.
 - [x] Bổ sung PWA `manifest.json`, áp dụng hệ giao diện 2 chế độ Sáng/Tối đạt 0 cảnh báo Impeccable.
 
-## Giai đoạn 4: Nâng cấp Harness Tầng 2 (Đang thực hiện)
+## Giai đoạn 4: Nâng cấp Harness Tầng 2 & Tầng 3 (Hoàn tất)
 - [x] Bổ sung `SPEC.md`, `PLAN.md`, `.agents/rules/chess-standards.md`, `.agents/skills/verify-chess/SKILL.md`.
 - [x] Bổ sung `apps/backend/.env.example`, `apps/frontend/.env.example` và siết `.gitignore` (chặn secrets, key và tệp khóa Word `~$*`).
+- [x] Thiết lập Harness Tầng 3: kiểm tra bảo mật Git, quét secrets, và bổ sung quy trình làm việc song song `.agents/skills/parallel-work/SKILL.md` (Git Worktree & Subagent cô lập).
 
-## Giai đoạn 5: Chuẩn bị Git & Triển khai Live Demo (Tiếp theo)
-- [ ] Rà soát `git status`, dọn lịch sử/commit sạch (không dính tệp nhạy cảm hay tệp tạm) và đẩy lên GitHub để kích hoạt CI xanh.
-- [ ] Khởi tạo Cluster MongoDB Atlas mới, cấu hình `sameSite: 'none'` (nếu Frontend/Backend khác root domain) và deploy Backend + Frontend.
-- [ ] Kiểm thử end-to-end bản Live Demo trên Desktop & Mobile (Demo 1 chạm, PvAI, Socket.IO, ML Radar) và cập nhật URL live vào `README.md` + `livrables/`.
+## Giai đoạn 5: Chuẩn bị Git & Triển khai Live Demo (Đang thực hiện)
+- [x] Đẩy 4 commit sạch lên `origin/main` và kích hoạt GitHub Actions CI.
+- [ ] Commit & push gói sửa UI 5 tab (0 lỗi Impeccable) + bỏ Google Client ID hardcode (`GoogleAuthProvider.tsx`).
+- [ ] Khởi tạo Cluster MongoDB Atlas mới, deploy Backend (Render) + Frontend (Vercel) với `sameSite: 'none'` & `trust proxy` đã cấu hình sẵn.
+- [ ] Kiểm thử end-to-end bản Live Demo trên Desktop & Mobile (Demo 1 chạm, PvAI, Socket.IO, ML Radar) và cập nhật URL live + ảnh chụp vào `README.md` + `livrables/`.

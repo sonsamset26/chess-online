@@ -190,5 +190,5 @@ The codebase keeps strict HTTP + WebSocket boundaries between `apps/frontend` an
 ## 8. Known trade-offs and scaling path
 
 1. **In-memory room state:** `activeRooms`, `socketToRoom`, and `userSockets` live in single-process Node.js memory. Horizontal scaling across multiple backend instances will require a Redis adapter for Socket.IO and externalized room state.
-2. **Cross-site cookies in split-domain deploys:** If frontend and backend are hosted on different root domains (for example Vercel + Render), `AuthController` cookie options will need `sameSite: 'none'` with `secure: true` over HTTPS.
+2. **Cross-site cookies in split-domain deploys:** Implemented per `DEC-009` — `app.set('trust proxy', 1)` is enabled in `apps/backend/src/app.ts` and `AuthController` sets `sameSite: 'none'` with `secure: true` on the `httpOnly` `refreshToken` cookie when `NODE_ENV === 'production'` (`sameSite: 'lax'` in development). Split-domain deployments (for example Vercel + Render) must run over HTTPS and permit cross-site cookies for silent refresh to succeed.
 3. **Bootstrap ML dataset:** Until real analyzed match volume grows in production, K-Means centroids initialize from the 120-sample synthetic dataset and can be retrained periodically on aggregated player vectors.
